@@ -2262,6 +2262,7 @@ async function enter(user,requiresTeacher=false){
  }catch(e){if(n===epoch){state.session=null;await db.auth.signOut({scope:'local'})}throw e}
 }
 function clearView(){
+ if(typeof lfAcSession!=="undefined"){lfAcSession=null;lfAcQuiz=null;try{lfAcRecognition?.abort()}catch{}lfAcRecognition=null;}
  epoch++;closeModal();state=createInitialState();el('wsSectionBody').replaceChildren();el('modalContent').replaceChildren();
  for(const f of document.forms)f.reset();
  renderView();setStudentMode('login');
@@ -2958,7 +2959,7 @@ if(state.session?.role==='student'){
         metricWrap.style.display = "inline-flex";
         if (labelEl) labelEl.textContent = "Ball";
         const stu = state.students.find((s) => s.id === state.session?.studentId);
-valEl.textContent = formatGrade(stu?.grade)+" • "+state.xp+" XP";
+valEl.textContent = formatGrade(stu?.grade);
       }
     }
     function renderWorkspaceChrome() {
@@ -2988,6 +2989,7 @@ valEl.textContent = formatGrade(stu?.grade)+" • "+state.xp+" XP";
       const isTeacher = state.session.role === "teacher";
       if (pg === "mock" && !isTeacher) {lfMockRender(container);return;}
       if (pg === "tea_mock" && isTeacher) {lfMockTeacher(container);return;}
+      if (!isTeacher && lfAcademyRender(pg,container)) return;
       // O'qituvchi bo'limlari
       if (isTeacher) {
         if (pg === "tea_dashboard" || pg === "tea_tasks") {
@@ -3110,12 +3112,12 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
             <div style="font-size:12px;color:var(--text-muted)">10 ballik tizim · 1 ball = 10%</div>
           </div>
           <div class="grid-3">
-            <div class="card-elev"><strong>${state.streak}</strong><div style="font-size:11px;color:var(--text-muted)">Streak</div></div>
-            <div class="card-elev"><strong>${state.xp} XP</strong><div style="font-size:11px;color:var(--text-muted)">XP</div></div>
+            <div class="card-elev"><strong id="lfAcHomeAttempts">—</strong><div style="font-size:11px;color:var(--text-muted)">${esc(lfAc("Mashq urinishlari|Practice attempts|Попытки упражнений|练习次数"))}</div></div>
+            <div class="card-elev"><strong id="lfAcHomeMock">—</strong><div style="font-size:11px;color:var(--text-muted)">${esc(lfAc("Yakunlangan mocklar|Reviewed mocks|Проверенные экзамены|已评阅模拟考试"))}</div></div>
             <div class="card-elev"><strong>${esc(curPlan.name)}</strong><div style="font-size:11px;color:var(--text-muted)">${esc(curPlan.price)}</div></div>
           </div>
         `;
-        return;
+        lfAcOverview();return;
       }
       if (pg === "assignments") {
         container.innerHTML = `
@@ -3249,7 +3251,7 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
       if(pg==='reading'||pg==='listening') body=(pg==='reading'?`<p>${esc(d.passage)}</p>`:btn('🔊 Audio tinglash','labSpeak()'))+quiz(d.question,d.answers);
       if(pg==='grammar'||pg==='placement')body=(pg==='placement'?'<p>Qisqa namunaviy test — CEFR darajasini tasdiqlamaydi.</p>':'')+quiz(d.grammar,d.options);
       if(pg==='vocab')body=d.words.map((w,i)=>`<div class="card-elev"><strong>${esc(w[0])}</strong> ${esc(w[1])} ${btn('🔊',`labWord(${i},false)`)} ${btn('Saqlash',`labWord(${i},true)`)}</div>`).join('')+`<h3>Saqlangan so‘zlar</h3>`+state.savedWords.map(w=>`<details><summary>${esc(w.word)}</summary>${esc(w.tr)}</details>`).join('');
-      if(['writing','chat','speaking','simulator'].includes(pg))body=`<p>${esc(pg==='simulator'?d.scenario:pg==='writing'?'Mavzu: Jamoat xavfsizligi haqida 5 ta gap yozing.':d.prompt)}</p><p style="font-size:12px;color:var(--accent-primary);font-weight:700">✨ AI yordamchi faol — javobingiz darhol tahlil qilinadi.</p>`+input+btn('Tekshirish',`labText('${pg}')`)+(pg==='speaking'?btn('🎙 Mikrofon','labMic()')+btn('🔊 Namuna','labSpeak()'):'');
+      if(['writing','chat','speaking','simulator'].includes(pg))body=`<p>${esc(pg==='simulator'?d.scenario:pg==='writing'?'Mavzu: Jamoat xavfsizligi haqida 5 ta gap yozing.':d.prompt)}</p><p style="font-size:12px;color:var(--accent-primary);font-weight:700">AI javobi uchun server bilan ulanish kerak.</p>`+input+btn('Tekshirish',`labText('${pg}')`)+(pg==='speaking'?btn('🎙 Mikrofon','labMic()')+btn('🔊 Namuna','labSpeak()'):'');
       if(pg==='progress'||pg==='achievements'){const r=state.labResults?.[state.session.studentId||'demo']||{};body=Object.entries(r).map(([k,v])=>`<div class="card-elev">${esc(k)} — ${v.score}% • ${v.attempts} urinish</div>`).join('')||'<p>Hali mashq bajarilmagan.</p>';if(pg==='achievements')body+=`<p>🏆 Mukammal bajarilgan mashqlar: ${Object.values(r).filter(v=>v.score===100).length}</p>`;}
       if(pg==='vocab'){const word=state.dailyWords[state.wordIdx % state.dailyWords.length];body=`<div class="card">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
@@ -3280,7 +3282,7 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
     }
     function labSpeak(){const d=LAB_DATA[state.program]||LAB_DATA.en;speakText(state.page==='speaking'?d.prompt:d.passage,d.locale);}
     function labWord(i,save){const d=LAB_DATA[state.program]||LAB_DATA.en;const w=d.words[i];if(save)addVocab(w[0],w[1]);else speakText(w[0],d.locale);}
-    function labText(pg){const v=document.getElementById('labInput').value.trim();const f=document.getElementById('labFeedback');if(!v){f.textContent='Avval javob yozing.';return;}const n=v.split(/\s+/).length;f.textContent=`Javob qabul qilindi. So‘zlar: ${n}. ${pg==='writing'?'Gaplarning bosh harfi, tinish belgilari va mazmunini tekshiring.':'Javobingizni namuna bilan solishtiring; vaziyatga mos savol bering.'} AI tahlili: javobingiz mazmunli, keyingi mashqqa o‘tishingiz mumkin.`;}
+    function labText(pg){navigateTo(pg);}
     function labMic(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;const f=document.getElementById('labFeedback');if(!R){f.textContent='Brauzer ovozni matnga aylantirishni qo‘llamaydi.';return;}try{const r=new R();r.lang=(LAB_DATA[state.program]||LAB_DATA.en).locale;r.onresult=e=>{const el=document.getElementById('labInput');if(el)el.value=e.results[0][0].transcript;};r.onerror=()=>{f.textContent='Mikrofon yoki ovoz xizmati ishlamadi.';};r.start();}catch(e){f.textContent='Mikrofonni ishga tushirib bo‘lmadi.';}}
     (function initLingoFaroAI() {
       applyChromeState();
@@ -3314,11 +3316,11 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
     const LINGOFARO_MODULES = [
       { id: "mod_global", icon: "🌍", title: "AI Global Communication", desc: "Turli tillarda, aksentlarda va madaniy muhitlarda virtual fuqarolar bilan muloqot qilish, til to‘siqlarini bartaraf etish." },
       { id: "mod_dynamic", icon: "🎭", title: "AI Dynamic Simulation", desc: "Foydalanuvchining har bir javobi va qaroriga qarab voqealar rivoji o‘zgaradigan interaktiv xizmat ssenariylari." },
-      { id: "mod_predictive", icon: "🧠", title: "AI Predictive Analytics", desc: "Avvalgi natijalar, takroriy xatolar va qaror qabul qilish tezligini tahlil qilib, kelgusidagi qiyinchiliklarni prognozlash." },
+      { id: "mod_predictive", icon: "🧠", title: "Learning Analytics", desc: "Saqlangan mashq natijalari va o‘rtacha ballarni ko‘rish; kelajak prognozi hali mavjud emas." },
       { id: "mod_crisis", icon: "🚨", title: "AI Crisis Training", desc: "Favqulodda vaziyatlar, nizoli holatlar va vaqt tanqisligi sharoitida tezkor qaror qabul qilishni mashq qilish." },
       { id: "mod_negotiator", icon: "🗣", title: "AI Negotiator", desc: "Nizolarni tinch yo‘l bilan hal qilish, agressiv suhbatdosh bilan ishlash va muzokara olib borish ko‘nikmalari." },
       { id: "mod_cyber", icon: "🛡", title: "AI Cyber Awareness", desc: "Virtual firibgarlik, deepfake, fishing va ijtimoiy muhandislik bilan bog‘liq murojaatlarni aniqlash mashg‘ulotlari." },
-      { id: "mod_passport", icon: "📊", title: "Digital Competency Passport", desc: "Har bir foydalanuvchining kasbiy, kommunikativ va qaror qabul qilish ko‘nikmalarini aks ettiruvchi raqamli pasport." },
+      { id: "mod_passport", icon: "📊", title: "Digital Learning Progress", desc: "Mashq natijalari va mocklar tarixini ko‘rish." },
       { id: "mod_second", icon: "🔄", title: "AI Second Chance", desc: "Noto‘g‘ri qarorning ehtimoliy oqibatlarini virtual muhitda ko‘rsatish va vaziyatni boshqa qaror bilan qayta sinash." }
     ];
     function openModuleModal(modId) {
@@ -3368,7 +3370,7 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
                 <div style="font-size:14px;font-weight:900;margin-bottom:5px">${m.icon} ${esc(m.title)}</div>
                 <div style="font-size:12px;color:var(--text-secondary);line-height:1.5">${esc(m.desc)}</div>
               </div>
-              <button type="button" class="btn-secondary" style="padding:7px 12px;font-size:11.5px;align-self:flex-start" onclick="openModuleModal('${m.id}')">Ochish →</button>
+              <button type="button" class="btn-secondary" style="padding:7px 12px;font-size:11.5px;align-self:flex-start" onclick="lfAcModule('${m.id}')">Ochish →</button>
             </div>
           `).join("")}
         </div>
@@ -3494,6 +3496,149 @@ async function lfMockTasks(root){
  try{const rows=unwrap(await db.from('lf_mock_attempts').select('id,exam_no,program,practice_task,practice_due').eq('student_id',uid).not('practice_task','is',null).not('reviewed_at','is',null).order('practice_due'));const replies=unwrap(await db.from('lf_mock_practice_replies').select('attempt_id,response').eq('student_id',uid));if(state.page!=='assignments'||state.session?.uid!==uid||!box.isConnected)return;el('lfMockTaskList').innerHTML=rows.map(r=>{let reply=replies.find(x=>x.attempt_id===r.id);return '<div class="card-elev" style="margin:10px 0;padding:12px"><strong>'+esc(r.program.toUpperCase())+' · Mock '+r.exam_no+'</strong><p style="white-space:pre-wrap">'+esc(r.practice_task)+'</p><p>'+esc(r.practice_due||'')+'</p>'+(reply?'<p>✓ '+esc(lfMX('Javob yuborilgan|Answer submitted|Ответ отправлен|答案已提交'))+'</p><p style="white-space:pre-wrap">'+esc(reply.response)+'</p>':'<form class="form-stack" onsubmit="lfMockTaskReply(event,\''+r.id+'\')"><textarea name="answer" required maxlength="12000" class="input-control" rows="4"></textarea><button class="btn-primary" type="submit">'+esc(lfMX('Javob yuborish|Submit answer|Отправить ответ|提交答案'))+'</button></form>')+'</div>'}).join('')||'<p>—</p>'; }catch(e){if(box.isConnected)el('lfMockTaskStatus').textContent=lfMX('Vazifalar yuklanmadi.|Assignments could not load.|Не удалось загрузить задания.|任务加载失败。')}
 }
 async function lfMockTaskReply(e,id){e.preventDefault();const uid=state.session.uid,form=e.target,b=form.querySelector('button'),text=form.elements.answer.value.trim();if(!text)return;b.disabled=true;try{unwrap(await db.from('lf_mock_practice_replies').insert({attempt_id:id,response:text}));if(state.session?.uid===uid&&state.page==='assignments')renderSection()}catch(x){b.disabled=false;if(el('lfMockTaskStatus'))el('lfMockTaskStatus').textContent=lfMX('Yuborilmadi. Qayta urinib ko‘ring.|Not sent. Try again.|Не отправлено. Повторите.|发送失败，请重试。')}}
+
+/* LingoFaro professional labs — real practice and authenticated AI support. */
+const LF_AC_LANG=['uz','en','ru','zh'];
+const lfAc=(s)=>s.split('|')[lfProIdx()]||s.split('|')[0];
+const LF_AC_LEVELS=['A1','A2','B1','B2','C1'];
+const LF_AC_MODE_NAMES={chat:'AI Tutor',writing:'Writing & Essay Lab',speaking:'Speaking Lab',simulator:'Professional Scenario Simulator',reading:'Reading Lab',listening:'Listening Studio',grammar:'Grammar Lab',vocab:'Smart Vocabulary',progress:'Progress'};
+let lfAcSession=null,lfAcQuiz=null,lfAcVocabCursor=0,lfAcVocabRevealed=false,lfAcRecognition=null;
+function lfAcUser(){
+ const id=state.session?.uid;
+ if(lfAcSession?.uid!==id){if(lfAcRecognition){try{lfAcRecognition.abort()}catch{}lfAcRecognition=null}lfAcSession={uid:id,threads:{},busy:false,consent:false,level:{},vocab:null};lfAcQuiz=null;lfAcVocabCursor=0;lfAcVocabRevealed=false;}
+ return lfAcSession;
+}
+function lfAcStatus(msg){let node=el('lfAcStatus');if(node)node.textContent=msg}
+function lfAcBtn(label,act,klass='btn-primary'){return '<button type="button" class="'+klass+'" onclick="'+act+'">'+esc(label)+'</button>'}
+function lfAcSpeak(text,lang=state.program){const syn=window.speechSynthesis;const v=syn?.getVoices().find(v=>v.lang.toLowerCase().startsWith(lang));if(!v){lfAcStatus(lfAc('Bu tilda qurilma ovozi mavjud emas.|No voice for this language on this device.|Нет голоса для этого языка на устройстве.|设备没有对应语言语音。'));return false;}const u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;u.rate=.9;syn.cancel();syn.speak(u);return true;}
+function lfAcLevel(pg){return lfAcUser().level[state.program+':'+pg]||'A1'}
+function lfAcSetLevel(pg,val){lfAcUser().level[state.program+':'+pg]=val;lfAcQuiz=null;renderSection()}
+function lfAcLevelSelect(pg){return '<label>'+esc(lfAc('Daraja|Level|Уровень|等级'))+' <select class="input-control" onchange="lfAcSetLevel(\''+pg+'\',this.value)">'+LF_AC_LEVELS.map(x=>'<option '+(x===lfAcLevel(pg)?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'}
+function lfAcBooks(pg){return LF_PRO_BOOKS.filter(x=>x.level===lfAcLevel(pg))}
+function lfAcContext(pg,extra=''){const i=lfProIdx(),books=lfAcBooks(pg);return books.map(b=>b.title[i]+'\n'+b.goal[i]+'\n'+b.grammar[i]+'\n'+b.terms.map(t=>t[i]).join(', ')).join('\n')+'\n'+extra;}
+function lfAcThread(pg){const s=lfAcUser(),key=state.program+':'+pg+':'+lfAcLevel(pg);return s.threads[key]||=( {messages:[],draft:'',sources:false,book:0} );}
+function lfAcGreeting(pg){return ({chat:lfAc('Salom! Til, kasbiy muloqot yoki o‘quv mavzulari bo‘yicha savolingizni yozing.|Hello! Ask me about language, professional communication or any study topic.|Здравствуйте! Задайте вопрос о языке, профессиональном общении или учебной теме.|你好！请提出语言、职业交流或学习方面的问题。'),writing:lfAc('Matningizni yozing. AI imlo, grammatika, leksika, izchillik va topshiriqni bajarishni tahlil qiladi.|Write your text. AI reviews grammar, vocabulary, mechanics, coherence and task fulfillment.|Напишите текст. ИИ анализирует грамматику, лексику, орфографию, связность и выполнение задания.|输入文章，AI将分析语法、词汇、拼写、连贯性和任务完成情况。'),speaking:lfAc('Mikrofon bilan matnga aylantiring yoki yozing. AI faqat transkriptni tahlil qiladi, talaffuzni ballamaydi.|Use the microphone or type. AI reviews the transcript only, not pronunciation.|Используйте микрофон или текст. ИИ оценивает только расшифровку, не произношение.|使用麦克风或输入文字。AI仅评估转写文本，不为发音评分。'),simulator:lfAc('Xayoliy xizmat holatida AI bilan dialog olib boring.|Practise a fictional public service role-play with AI.|Разыграйте вымышленную служебную ситуацию с ИИ.|与AI进行虚构的职业情景对话。')})[pg]}
+function lfAcAIRender(pg,root){
+ const s=lfAcUser(),t=lfAcThread(pg),i=lfProIdx(),books=lfAcBooks(pg),book=books[t.book%books.length];
+ const prompt=pg==='writing'?book.task[i]:pg==='speaking'||pg==='simulator'?book.dialog[i]:'';
+ root.innerHTML='<div class="card form-stack"><h2>'+esc(LF_AC_MODE_NAMES[pg])+'</h2><p>'+esc(lfAcGreeting(pg))+'</p>'+lfAcLevelSelect(pg)+(prompt?'<div class="card-elev" style="white-space:pre-wrap"><h3>'+esc(book.title[i])+'</h3><p>'+esc(prompt)+'</p>'+lfAcBtn(lfAc('Keyingi mavzu|Next topic|Следующая тема|下一个主题'),"lfAcNextTopic(\'"+pg+"\')",'btn-secondary')+'</div>':'')+
+ '<div id="lfAcChat" style="display:flex;flex-direction:column;gap:10px;max-height:460px;overflow-y:auto;padding:4px"></div>'+
+ '<div style="display:flex;gap:6px;flex-wrap:wrap">'+(pg==='chat'?[['Grammatikani tushuntir|Explain grammar|Объясни грамматику|解释语法','grammar'],['Kasbiy terminlar|Professional terms|Профессиональные термины|职业术语','terms'],['Darajamga mos mashq|Practice at my level|Задание моего уровня|适合我的练习','practice']].map(x=>lfAcBtn(lfAc(x[0]),"lfAcQuick('"+x[1]+"')",'btn-secondary')).join(''):'')+'</div>'+
+ '<textarea id="lfAcInput" class="input-control" maxlength="5000" rows="5" placeholder="'+esc(lfAc('Savol yoki javob yozing…|Type a question or answer…|Напишите вопрос или ответ…|输入问题或答案…'))+'" oninput="lfAcThread(state.page).draft=this.value">'+esc(t.draft)+'</textarea>'+
+ '<div style="display:flex;gap:8px;flex-wrap:wrap">'+lfAcBtn('🎙 '+lfAc('Ovozdan matnga|Voice to text|Голос в текст|语音转文字'),'lfAcMic()','btn-secondary')+lfAcBtn('🔊 '+lfAc('Oxirgi javobni tinglash|Listen to last reply|Прослушать последний ответ|播放最后回复'),'lfAcReadReply()','btn-secondary')+lfAcBtn(lfAc('Suhbatni tozalash|Clear conversation|Очистить диалог|清空对话'),"lfAcClear('"+pg+"')",'btn-secondary')+'</div>'+
+ (pg==='chat'?'<label><input type="checkbox" '+(t.sources?'checked':'')+' onchange="lfAcThread(state.page).sources=this.checked"> '+esc(lfAc('Huquqiy kutubxona parchalarini qo‘shish|Include legal-library excerpts|Добавить выдержки правовой библиотеки|引用法律资料库节选'))+'</label>':'')+
+ '<div class="card-elev"><label><input id="lfAcAdult" type="checkbox"> '+esc(lfAc('18 yoshdan kattaman yoki 18 yoshdaman.|I am at least 18 years old.|Мне не менее 18 лет.|我已年满18岁。'))+'</label><label style="display:block;margin-top:8px"><input id="lfAcConsent" type="checkbox"> '+esc(lfAc('Shaxsiy yoki maxfiy ma’lumotsiz o‘quv matni va suhbat kontekstini Google Gemini’ga yuborishga roziman. Bepul xizmatda ular xizmatni takomillashtirish uchun ishlatilishi mumkin.|I consent to sending non-personal, non-confidential study text and recent chat context to Google Gemini. Free-tier data may be used to improve services.|Согласен отправить учебный текст и контекст диалога без личных и секретных данных в Google Gemini. Данные бесплатного тарифа могут использоваться для улучшения сервиса.|我同意将不含个人或机密信息的学习文本及对话上下文发送给Google Gemini。免费服务数据可能用于改进服务。'))+'</label><a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Gemini API terms</a></div>'+
+ '<button id="lfAcSend" type="button" class="btn-primary" '+(s.busy?'disabled':'')+' onclick="lfAcSend(\''+pg+'\')">'+esc(lfAc('AI bilan tekshirish / yuborish|Send to AI|Отправить ИИ|发送给AI'))+'</button><div id="lfAcStatus" role="status" style="white-space:pre-wrap"></div><p style="font-size:12px;color:var(--text-muted)">'+esc(lfAc('AI xato qilishi mumkin. Tarix faqat shu sessiyada. Rasmiy baho va huquqiy xulosa emas.|AI may make mistakes. History stays in this session. Not an official grade or legal determination.|ИИ может ошибаться. История хранится в сеансе. Не официальная оценка и не правовое заключение.|AI可能犯错。历史仅在本次会话内保存，不是正式评分或法律结论。'))+'</p></div>';
+ lfAcRenderThread(pg);
+}
+function lfAcRenderThread(pg){const box=el('lfAcChat');if(!box)return;const t=lfAcThread(pg);box.innerHTML=t.messages.map(m=>'<div class="card-elev" style="padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;align-self:'+(m.role==='user'?'flex-end':'stretch')+';max-width:100%"><strong>'+(m.role==='user'?esc(lfAc('Siz|You|Вы|你')):'LingoFaro AI · Gemini')+'</strong><div style="margin-top:6px">'+esc(m.text)+'</div></div>').join('');box.scrollTop=box.scrollHeight;}
+function lfAcNextTopic(pg){let t=lfAcThread(pg);t.book++;renderSection()}
+function lfAcQuick(type){let text=({grammar:lfAc('Darajamga mos grammatika qoidasini misollar bilan tushuntir.|Explain a grammar rule for my level with examples.|Объясни грамматическое правило моего уровня с примерами.|举例解释适合我的语法规则。'),terms:lfAc('Kasbiy muloqot uchun 5 ta muhim termin va misollar ber.|Teach five professional communication terms with examples.|Дай пять профессиональных терминов с примерами.|教授五个职业交流术语和例句。'),practice:lfAc('Darajamga mos amaliy mashq tuz va javobimni tekshir.|Create a practice exercise for my level and check my answer.|Создай упражнение моего уровня и проверь ответ.|创建适合我水平的练习并检查答案。')})[type];el('lfAcInput').value=text;lfAcThread(state.page).draft=text;}
+function lfAcClear(pg){if(lfAcUser().busy)return;let t=lfAcThread(pg);t.messages=[];t.draft='';renderSection();}
+function lfAcReadReply(){const m=lfAcThread(state.page).messages.filter(x=>x.role==='model').at(-1);if(m)lfAcSpeak(m.text)}
+function lfAcMic(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){lfAcStatus(lfAc('Brauzer ovozni matnga aylantirmaydi.|Speech recognition is not supported.|Распознавание речи не поддерживается.|不支持语音识别。'));return}if(!confirm(lfAc('Ovoz brauzerning ovoz tanish xizmatiga yuborilishi mumkin. Davom etasizmi?|Audio may be sent to the browser speech recognition service. Continue?|Звук может быть отправлен службе распознавания речи браузера. Продолжить?|语音可能发送至浏览器识别服务。继续吗？')))return;
+ const uid=state.session.uid,pg=state.page,program=state.program;try{lfAcRecognition?.abort();const r=new R();lfAcRecognition=r;r.lang=({uz:'uz-UZ',en:'en-US',ru:'ru-RU',zh:'zh-CN'})[program];r.onresult=e=>{if(state.session?.uid===uid&&state.page===pg&&state.program===program&&el('lfAcInput')){const a=e.results[0][0].transcript;el('lfAcInput').value=a;lfAcThread(pg).draft=a;lfAcStatus(lfAc('Transkript tayyor.|Transcript ready.|Текст готов.|转写完成。'))}};r.onerror=()=>lfAcStatus(lfAc('Ovoz xizmati ishlamadi.|Speech recognition failed.|Распознавание не удалось.|语音识别失败。'));r.start();lfAcStatus(lfAc('Gapiring…|Speak…|Говорите…|请说话…'));}catch{lfAcStatus('Microphone unavailable')}}
+async function lfAcSend(pg){
+ const s=lfAcUser(),t=lfAcThread(pg),msg=el('lfAcInput')?.value.trim();if(s.busy||!msg)return;
+ if(!el('lfAcAdult')?.checked||!el('lfAcConsent')?.checked){lfAcStatus(lfAc('Yosh va rozilikni tasdiqlang.|Confirm age and consent.|Подтвердите возраст и согласие.|请确认年龄及同意。'));return}
+ const uid=s.uid,program=state.program,level=lfAcLevel(pg),history=t.messages.slice(-8),books=lfAcBooks(pg),book=books[t.book%books.length],i=lfProIdx();
+ let context=lfAcContext(pg,(pg==='writing'?book.task[i]:pg==='simulator'||pg==='speaking'?book.dialog[i]:''));
+ if(pg==='chat'&&t.sources){lfAcStatus(lfAc('Manbalarni izlamoqda…|Searching sources…|Поиск источников…|检索资料…'));await new Promise(r=>setTimeout(r,30));try{context+='\nLegal library (snapshot, not current verification):\n'+lfLegalSearch(msg,program,'all').slice(0,3).map(a=>a.book+' — '+a.num+' '+a.title+'\n'+String(a.body).slice(0,1000)).join('\n')}catch{}}
+ if(state.session?.uid!==uid||state.page!==pg||state.program!==program)return;s.busy=true;const btn=el('lfAcSend');if(btn)btn.disabled=true;lfAcStatus(lfAc('AI javob tayyorlamoqda…|AI is preparing a response…|ИИ готовит ответ…|AI正在生成回复…'));
+ try{
+  const res=await db.functions.invoke('lf-tutor',{body:{mode:pg,lang:program,level,message:msg,context,history,adult:true,consent:true}});
+  if(res.error){let code='unavailable';try{code=(await res.error.context?.json())?.code||code}catch{}throw Error(code)}
+  if(!res.data?.text)throw Error('no_response');
+  t.messages.push({role:'user',text:msg},{role:'model',text:res.data.text});t.messages=t.messages.slice(-40);t.draft='';
+  if(state.session?.uid===uid&&state.page===pg&&state.program===program&&lfAcLevel(pg)===level){lfAcRenderThread(pg);if(el('lfAcInput'))el('lfAcInput').value='';lfAcStatus('✓ Gemini');}
+ }catch(e){if(state.session?.uid===uid&&state.page===pg){const code=e.message;lfAcStatus(code==='not_configured'?lfAc('AI serveri tayyor, administrator GEMINI_API_KEY ni Supabase Secrets’da sozlashi kerak.|AI server needs the administrator to configure GEMINI_API_KEY in Supabase Secrets.|Администратору нужно настроить GEMINI_API_KEY в Supabase Secrets.|管理员需在Supabase Secrets配置GEMINI_API_KEY。'):code==='daily_limit'||code==='provider_limit'?lfAc('Bepul AI limiti tugadi. Keyinroq urinib ko‘ring.|Free AI limit reached. Try later.|Бесплатный лимит исчерпан. Повторите позже.|免费AI额度已用完，请稍后重试。'):code==='private_data'?lfAc('Shaxsiy ma’lumotni olib tashlang.|Remove personal data.|Удалите личные данные.|请移除个人信息。'):lfAc('AI javobi olinmadi. Ulanish yoki server sozlamasini tekshiring.|No AI response. Check connection or server configuration.|Ответ ИИ не получен. Проверьте соединение и настройки.|未收到AI回复，请检查连接或服务器设置。'))}}
+ finally{s.busy=false;if(state.session?.uid===uid&&el('lfAcSend'))el('lfAcSend').disabled=false;}
+}
+// Original contextual grammar exercises for each instructional level.
+const LF_AC_GRAMMAR=[
+[
+["Men har kuni akademiyada ___ .|o‘qiyman|o‘qiydi|o‘qiysiz","U navbatchi ___ .|xodim|xodimman|xodimsiz","Bu kimning kitobi? — ___ kitobim.|Mening|Men|Menga"],
+["The officer ___ a report every day.|writes|write|writing","I ___ a cadet.|am|is|are","Where ___ you work?|do|does|is"],
+["Я ___ в академии.|учусь|учится|учитесь","Это ___ документ.|мой|моя|мои","Мы ___ гражданам.|помогаем|помогаю|помогает"],
+["我___学员。|是|在|有","他___学院学习。|在|是|叫","你___什么名字？|叫|在|的"]],
+[
+["Kecha xodim hisobot ___ .|yozdi|yozadi|yozmoqda","Fuqaro telefonini ___ .|yo‘qotdi|yo‘qotaman|yo‘qotasiz","Iltimos, bu ma’lumotni ___ .|yozing|yozasan|yozdim"],
+["Yesterday the witness ___ the incident.|reported|reports|reporting","Please ___ your contact details.|give|gives|giving","The bag was ___ near the station.|found|find|finding"],
+["Вчера свидетель ___ о происшествии.|сообщил|сообщает|сообщать","Пожалуйста, ___ здесь.|подпишите|подписал|подписывает","Я видел ___ на улице.|свидетеля|свидетель|свидетелем"],
+["昨天我___了一份报告。|写|在|会","请___您的电话号码。|告诉我|我告诉|在我","包___车站附近找到的。|是|有|去"]],
+[
+["Guvohning aytishicha, u buyumni ___ .|ko‘rgan|ko‘raman|ko‘rasiz","Agar ma’lumot yetarli bo‘lmasa, uni ___ kerak.|tekshirish|tekshirdi|tekshiradi","Xodim hisobotni yozib ___ .|bo‘ldi|bo‘ladigan|bo‘lganlar"],
+["If the details are unclear, we ___ them.|should verify|verified yesterday|verifying","The witness said she ___ the bag earlier.|had seen|has see|seeing","The report ___ before the meeting.|was completed|has completing|complete"],
+["Если сведения неполные, их ___ проверить.|необходимо|был|были","Свидетель сказал, что он ___ сумку раньше.|видел|видеть|видят","Документ ___ до встречи.|подготовили|подготовить|готовящий"],
+["如果信息不清楚，就___核实。|应该|已经|正在过","他告诉我，他以前___那个包。|见过|看着|见的","报告___会议开始前完成了。|在|把|被"]],
+[
+["Dalil ___ bo‘lmasa, qat’iy xulosa chiqarmaslik lozim.|ishonchli|ishonch|ishonganim","Xabar yuborilgan ___ uning manbasi noma’lum edi.|bo‘lsa-da|uchun|sababli bo‘ldi","Ma’lumotlar tegishli tartibda ___ kerak.|himoya qilinishi|himoya qildi|himoya qilaman"],
+["Although the message appeared genuine, its source ___ verified.|had not been|has not being|not has","The officer recommended that the details ___ checked independently.|be|are being|was","Had the source been checked, the risk ___ reduced.|could have been|will be|has being"],
+["Несмотря на уверенный тон, источник ___ не был проверен.|сообщения|сообщение|сообщением","Необходимо, чтобы сведения ___ независимо.|проверялись|проверяют|проверить","Если бы источник проверили, риск ___ бы ниже.|был|будет|есть"],
+["___消息看起来真实，来源仍未核实。|虽然|因为所以|只有才","应当独立___信息的来源。|核实|核实了过|被核实着","___提前核实来源，风险可能会降低。|如果|虽然|不但"]],
+[
+["Dalillar ___ tekshirilgandagina asosli xulosa chiqarish mumkin.|har tomonlama|har tomondanlar|har tomonlamaning","Xulosa mavjud ma’lumotlarga ___ ravishda qayta ko‘rib chiqiladi.|muvofiq|muvofiqlik|muvofiqni","Bayonot tasdiqlanmagan ekan, uni fakt deb ___ mumkin emas.|hisoblash|hisoblaydi|hisobladilar"],
+["Not until the records were checked ___ the inconsistency become apparent.|did|had been|was","The proposal, ___ merits were acknowledged, still required authorization.|whose|which it|who","It is essential that the analysis ___ open to revision.|remain|remains to be|remained being"],
+["Лишь после проверки записей ___ обнаружено противоречие.|было|были|был","Предложение, ___ преимущества признали, требует согласования.|чьи|который|кому","Вывод следует пересмотреть, если ___ новые сведения.|появятся|появившийся|появилась"],
+["只有全面核实证据，___能得出合理结论。|才|又|也曾","尽管方案有优势，___仍须获得授权。|但|因为|或者","如果出现新信息，结论___重新审视。|应当|已经过|曾在"]]
+].map(level=>level.map(lang=>lang.map(q=>q.split('|'))));
+function lfAcMakeQuiz(pg,unit){
+ const lvl=lfAcLevel(pg),i=lfProIdx(),books=lfAcBooks(pg),b=books[unit%books.length];let qs,title,passage='';
+ if(pg==='reading'){title=b.title[i];passage=b.reading[i];qs=lfProQuestions(b,i).map(x=>({q:x.title,opts:x.opts,key:x.correct}));}
+ if(pg==='listening'){const ids=LF_MOCK_LEVELS.map((x,j)=>x===lvl?j+1:0).filter(Boolean);let m=lfMockContent(ids[unit%ids.length],state.program);title=m.title;passage=m.listen;qs=m.lq;}
+ if(pg==='grammar'){title=lfAc('Kontekstli grammatika|Contextual grammar|Грамматика в контексте|情境语法');passage=b.grammar[i];qs=LF_AC_GRAMMAR[LF_AC_LEVELS.indexOf(lvl)][i].map(([q,c,w1,w2])=>({q,opts:[c,w1,w2],key:0}));}
+ if(!qs)return null;
+ return {uid:state.session.uid,program:state.program,pg,level:lvl,unit,title,passage,qs:qs.map(q=>{let order=[0,1,2];for(let i=2;i>0;i--){let j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}return {q:q.q,opts:order.map(i=>q.opts[i]),key:order.indexOf(q.key)}}),answers:qs.map(()=>null),done:false,saved:false,plays:0};
+}
+function lfAcQuizRender(pg,root){
+ lfAcUser();let q=lfAcQuiz;if(!q||q.uid!==state.session.uid||q.program!==state.program||q.pg!==pg||q.level!==lfAcLevel(pg))q=lfAcQuiz=lfAcMakeQuiz(pg,0);
+ root.innerHTML='<div class="card form-stack"><h2>'+esc(LF_AC_MODE_NAMES[pg])+'</h2>'+lfAcLevelSelect(pg)+'<h3>'+esc(q.title)+'</h3>'+(pg==='listening'?lfAcBtn('🔊 '+lfAc('Audio tinglash|Play audio|Прослушать|播放音频'),'lfAcQuizPlay()')+(q.done?'<details><summary>Transcript</summary><p>'+esc(q.passage)+'</p></details>':''):'<p style="white-space:pre-wrap">'+esc(q.passage)+'</p>')+
+ q.qs.map((v,j)=>'<fieldset class="card-elev" style="margin:6px 0;padding:9px"><legend>'+ (j+1)+'. '+esc(v.q)+'</legend>'+v.opts.map((a,k)=>'<label style="display:block;padding:5px"><input type="radio" name="lfAcQ'+j+'" '+(q.answers[j]===k?'checked':'')+' '+(q.done?'disabled':'')+' onchange="lfAcQuiz.answers['+j+']='+k+'"> '+esc(a)+(q.done&&k===v.key?' ✓':'')+'</label>').join('')+(q.done&&q.answers[j]!==v.key?'<p style="color:#e57b83">'+esc(lfAc('To‘g‘ri javob: |Correct answer: |Верный ответ: |正确答案：'))+esc(v.opts[v.key])+'</p>':'')+'</fieldset>').join('')+
+ (q.done?'<h3>'+q.score+'% · '+(q.saved?esc(lfAc('Saqlandi|Saved|Сохранено|已保存')):esc(lfAc('Mashq natijasi|Practice result|Результат упражнения|练习结果')))+'</h3>'+lfAcBtn(lfAc('Keyingi mashq|Next exercise|Следующее упражнение|下一练习'),'lfAcNextQuiz()')+(!q.saved?lfAcBtn(lfAc('Natijani saqlash|Save result|Сохранить результат|保存结果'),'lfAcSaveQuiz()','btn-secondary'):''):lfAcBtn(lfAc('Tekshirish|Check answers|Проверить|检查'),'lfAcCheckQuiz()') )+(q.done?lfAcBtn(lfAc('AI bilan xatolarni tahlil qilish|Explain errors with AI|Разобрать ошибки с ИИ|AI分析错误'),'lfAcQuizExplain()','btn-secondary'):'')+'<div id="lfAcStatus" role="status"></div></div>';
+}
+function lfAcQuizPlay(){if(lfAcSpeak(lfAcQuiz.passage))lfAcQuiz.plays++}
+function lfAcNextQuiz(){const old=lfAcQuiz;lfAcQuiz=lfAcMakeQuiz(old.pg,(old.unit+1)%12);renderSection()}
+function lfAcCheckQuiz(){const q=lfAcQuiz;if(q.answers.includes(null)){lfAcStatus(lfAc('Barcha savollarga javob bering.|Answer every question.|Ответьте на все вопросы.|回答所有问题。'));return}if(q.pg==='listening'&&!q.plays){lfAcStatus(lfAc('Avval audioni tinglang.|Listen to the audio first.|Сначала прослушайте аудио.|请先听音频。'));return}q.score=Math.round(q.qs.filter((x,i)=>x.key===q.answers[i]).length/q.qs.length*100);q.done=true;renderSection();lfAcSaveQuiz()}
+async function lfAcSaveQuiz(){const q=lfAcQuiz;if(!q?.done||q.saved||q.saving)return;q.saving=true;try{unwrap(await db.from('lf_lab_practice').insert({program:q.program,skill:q.pg,unit:q.unit,score:q.score}));q.saved=true;if(lfAcQuiz===q&&state.page===q.pg&&state.session?.uid===q.uid)renderSection()}catch{lfAcStatus(lfAc('Natijani serverga saqlab bo‘lmadi. Qayta saqlang.|Result not saved. Retry.|Результат не сохранён. Повторите.|未保存结果，请重试。'))}finally{q.saving=false}}
+function lfAcVocabData(){const s=lfAcUser();if(!s.vocab){try{s.vocab=JSON.parse(localStorage.getItem('lf-vocab-srs-'+s.uid)||'{}')}catch{s.vocab={}}}return s.vocab}
+function lfAcVocabTerms(){const i=lfProIdx(),other=i===0?1:0;return LF_PRO_BOOKS.flatMap((b,j)=>b.terms.map((t,k)=>({key:state.program+':'+j+':'+k,word:t[i],translation:t[other],level:b.level,all:t,book:j}))).filter(t=>t.level===lfAcLevel('vocab'))}
+function lfAcVocabRender(root){lfAcUser();const data=lfAcVocabData(),words=lfAcVocabTerms(),due=words.filter(t=>!data[t.key]||data[t.key].due<=Date.now()),pool=due.length?due:words,w=pool[lfAcVocabCursor%pool.length];lfAcUser().word=w;
+ root.innerHTML='<div class="card form-stack"><h2>Smart Vocabulary</h2>'+lfAcLevelSelect('vocab')+'<p>'+esc(lfAc('Bugun takrorlanadigan terminlar|Terms due today|Термины к повторению|今日待复习术语'))+': '+due.length+' / '+words.length+'</p><div class="card-elev" style="padding:20px;text-align:center"><h2>'+esc(w.word)+'</h2>'+lfAcBtn('🔊','lfAcVocabSpeak()','btn-secondary')+(lfAcVocabRevealed?'<h3>'+esc(w.translation)+'</h3><p>'+esc(w.all.join(' · '))+'</p>':lfAcBtn(lfAc('Tarjimasini ko‘rsatish|Reveal translation|Показать перевод|显示译文'),'lfAcVocabReveal()'))+'</div>'+(lfAcVocabRevealed?'<div style="display:flex;gap:8px;flex-wrap:wrap">'+lfAcBtn(lfAc('Qiyin|Hard|Трудно|困难'),'lfAcVocabGrade(false)','btn-secondary')+lfAcBtn(lfAc('Bildim|Remembered|Помню|记住了'),'lfAcVocabGrade(true)')+'</div>':'')+lfAcBtn(lfAc('Keyingi termin|Next term|Следующий термин|下一个术语'),'lfAcVocabNext()','btn-secondary')+'<details><summary>'+esc(lfAc('Saqlangan so‘zlar|Saved words|Сохранённые слова|已保存单词'))+'</summary>'+state.savedWords.map(x=>'<p>'+esc(x.word)+' — '+esc(x.tr)+'</p>').join('')+'</details><p>'+esc(lfAc('Takrorlash jadvali shu qurilmada saqlanadi.|Review schedule is stored on this device.|График повторения хранится на устройстве.|复习计划保存在本设备。'))+'</p><div id="lfAcStatus" role="status"></div></div>';
+}
+function lfAcVocabSpeak(){lfAcSpeak(lfAcUser().word.word)}
+function lfAcVocabReveal(){lfAcVocabRevealed=true;renderSection()}
+function lfAcVocabNext(){lfAcVocabCursor++;lfAcVocabRevealed=false;renderSection()}
+async function lfAcVocabGrade(ok){const s=lfAcUser(),w=s.word,data=lfAcVocabData();if(!lfAcVocabRevealed||s.vbusy)return;s.vbusy=true;const day=86400000,n=ok?Math.min(5,(data[w.key]?.stage||0)+1):0;data[w.key]={stage:n,due:Date.now()+(ok?[0,1,2,4,7,14][n]*day:600000)};try{localStorage.setItem('lf-vocab-srs-'+s.uid,JSON.stringify(data))}catch{}lfAcVocabNext();try{unwrap(await db.from('lf_lab_practice').insert({program:state.program,skill:'vocab',unit:w.book,score:ok?100:0}))}catch{lfAcStatus(lfAc('Takrorlash qurilmada saqlandi, serverda saqlanmadi.|Review saved locally, not to server.|Повторение сохранено локально, но не на сервере.|复习记录已保存在本地，未同步服务器。'))}finally{s.vbusy=false}}
+async function lfAcProgress(root){const uid=state.session.uid,program=state.program;root.innerHTML='<div class="card"><h2>'+esc(lfAc('Haqiqiy mashq natijalari|Actual practice results|Результаты практики|实际练习结果'))+'</h2><p>'+esc(lfAc('Bu mashq statistikasi, rasmiy baho emas.|Practice statistics, not an official grade.|Статистика упражнений, не официальная оценка.|练习统计，不是正式成绩。'))+'</p><div id="lfAcProgressRows"></div><div id="lfAcStatus" role="status"></div></div>';try{const rows=unwrap(await db.from('lf_lab_practice').select('skill,score,created_at').eq('student_id',uid).eq('program',program).order('created_at',{ascending:false}).limit(1000));if(state.session?.uid!==uid||state.page!=='progress'||state.program!==program)return;el('lfAcProgressRows').innerHTML=['reading','listening','grammar','vocab'].map(skill=>{let a=rows.filter(r=>r.skill===skill),avg=a.length?Math.round(a.reduce((s,x)=>s+x.score,0)/a.length):null;return '<div class="card-elev" style="margin:10px 0;padding:14px"><h3>'+esc(LF_AC_MODE_NAMES[skill])+'</h3><p>'+a.length+' · '+esc(lfAc('urinish|attempts|попыток|次练习'))+' · '+(avg===null?'—':avg+'% '+esc(lfAc('o‘rtacha|average|среднее|平均')))+'</p>'+(avg!==null?'<progress max="100" value="'+avg+'" style="width:100%"></progress>':'')+'</div>'}).join('')+lfAcBtn(lfAc('Mock natijalari|Mock results|Результаты Mock|模拟考试结果'),"navigateTo('mock')");}catch{lfAcStatus(lfAc('Natijalar yuklanmadi.|Results could not load.|Не удалось загрузить результаты.|成绩加载失败。'))}}
+function lfAcademyRender(pg,root){if(['chat','writing','speaking','simulator'].includes(pg)){lfAcAIRender(pg,root);return true}if(['reading','listening','grammar'].includes(pg)){lfAcQuizRender(pg,root);return true}if(pg==='vocab'){lfAcVocabRender(root);return true}if(pg==='progress'){lfAcProgress(root);return true}if(pg==='achievements'){lfAcAchievements(root);return true}if(pg==='intellect'){lfAcMedia(root);return true}if(pg==='chinese'){lfAcHsk(root);return true}return false;}
+let lfAcMediaIndex=0,lfAcMediaStep=0,lfAcHskIndex=0,lfAcHskReveal=false;
+function lfAcMedia(root){
+ const i=lfProIdx(),b=LF_PRO_BOOKS[lfAcMediaIndex%LF_PRO_BOOKS.length],slides=[b.reading[i],b.dialog[i],b.grammar[i],b.task[i]];
+ root.innerHTML='<div class="card form-stack"><h2>'+esc(lfAc('Interaktiv darslar va video|Interactive lessons & videos|Интерактивные уроки и видео|互动课程与视频'))+'</h2><label>'+esc(lfAc('Dars tanlang|Select lesson|Выберите урок|选择课程'))+'<select class="input-control" onchange="lfAcMediaIndex=Number(this.value);lfAcMediaStep=0;renderSection()">'+LF_PRO_BOOKS.map((x,j)=>'<option value="'+j+'" '+(j===lfAcMediaIndex?'selected':'')+'>'+esc(x.level+' · '+x.title[i])+'</option>').join('')+'</select></label><div class="card-elev" style="padding:18px;min-height:200px"><h3>'+esc(b.title[i])+' · '+(lfAcMediaStep+1)+'/4</h3><p style="white-space:pre-wrap;line-height:1.7">'+esc(slides[lfAcMediaStep])+'</p>'+lfAcBtn('🔊 '+lfAc('Tinglash|Listen|Прослушать|播放'),'lfAcMediaSpeak()','btn-secondary')+'</div><div style="display:flex;gap:8px">'+lfAcBtn(lfAc('Oldingi|Previous|Назад|上一步'),'lfAcMediaStep=Math.max(0,lfAcMediaStep-1);renderSection()','btn-secondary')+lfAcBtn(lfAc('Keyingi|Next|Далее|下一步'),'lfAcMediaStep=Math.min(3,lfAcMediaStep+1);renderSection()')+lfAcBtn(lfAc('Mashqni boshlash|Start practice|Начать упражнение|开始练习'),'lfAcMediaPractice()')+'</div><h3>'+esc(lfAc('Avvalgi videodarslar|Existing video lessons|Предыдущие видеоуроки|原有视频课程'))+'</h3>'+VIDEO_LESSONS.map(v=>'<div class="card-elev"><a class="btn-secondary" href="'+esc(v.url)+'" target="_blank" rel="noopener noreferrer">'+esc(v.title)+'</a></div>').join('')+'<p style="font-size:12px">'+esc(lfAc('Videolar mavjud tashqi OneDrive manbasida ochiladi; interaktiv darslar platforma ichida.|Existing videos open at their OneDrive source; interactive lessons stay inside LingoFaro.|Видео открывается в OneDrive; интерактивные уроки внутри платформы.|原有视频在OneDrive打开，互动课程在平台内。'))+'</p><div id="lfAcStatus" role="status"></div></div>';
+}
+function lfAcMediaSpeak(){const i=lfProIdx(),b=LF_PRO_BOOKS[lfAcMediaIndex];lfAcSpeak([b.reading[i],b.dialog[i],b.grammar[i],b.task[i]][lfAcMediaStep])}
+function lfAcMediaPractice(){const b=LF_PRO_BOOKS[lfAcMediaIndex];lfAcUser().level[state.program+':reading']=b.level;lfAcQuiz=lfAcMakeQuiz('reading',LF_PRO_BOOKS.filter(x=>x.level===b.level).indexOf(b));navigateTo('reading')}
+function lfAcHsk(root){
+ const w=HSK_WORDS[lfAcHskIndex%HSK_WORDS.length];
+ root.innerHTML='<div class="card form-stack"><h2>HSK & Pinyin</h2><div class="card-elev" style="padding:22px;text-align:center"><div>'+esc(w.hsk)+'</div><h1 style="font-size:40px">'+esc(w.zh)+'</h1><h3>'+esc(w.py)+'</h3>'+lfAcBtn('🔊','lfAcSpeak(HSK_WORDS[lfAcHskIndex%HSK_WORDS.length].zh,\'zh\')')+(lfAcHskReveal?'<h3>'+esc(w.tr)+'</h3><p>'+esc(w.exZh)+'<br>'+esc(w.exUz)+'</p>':lfAcBtn(lfAc('Tarjima va misol|Translation & example|Перевод и пример|译文和例句'),'lfAcHskReveal=true;renderSection()','btn-secondary'))+'</div>'+lfAcBtn(lfAc('Keyingi karta|Next flashcard|Следующая карточка|下一张卡片'),'lfAcHskIndex++;lfAcHskReveal=false;renderSection()')+lfAcBtn(lfAc('Lug‘atga saqlash|Save to vocabulary|Сохранить слово|保存词汇'),'lfAcHskSave()','btn-secondary')+'<div id="lfAcStatus" role="status"></div></div>';
+}
+function lfAcHskSave(){const w=HSK_WORDS[lfAcHskIndex%HSK_WORDS.length];addVocab(w.zh+' ('+w.py+')',w.tr,w.hsk);lfAcStatus('✓')}
+function lfAcModule(id){
+ const m=LINGOFARO_MODULES.find(x=>x.id===id);if(!m)return;
+ if(id==='mod_predictive'||id==='mod_passport'){navigateTo('progress');return;}
+ const prompts={
+ mod_global:'Xayoliy xorijiy fuqaro bilan kasbiy muloqot boshlang; madaniy va til farqlariga hurmat bilan munosabatda bo‘ling.|Start a fictional interaction with an international visitor; focus on respectful cross-cultural communication.|Начни вымышленный диалог с иностранным посетителем; учитывай межкультурное общение.|开始与虚构外国访客的跨文化交流。',
+ mod_dynamic:'Xayoliy xizmat suhbatini boshlang; har javobga mos bitta yangi savol bering.|Start a fictional professional dialogue and adapt one new question to each reply.|Начни вымышленный служебный диалог и меняй вопрос после ответа.|根据每次回答调整虚构职业对话。',
+ mod_crisis:'Xayoliy favqulodda vaziyatda faqat xavfsiz aloqa, yordam chaqirish va tinchlantirish bo‘yicha til mashqi.|Practise safe communication, requesting help and reassurance in a fictional emergency.|Языковая практика безопасного общения, обращения за помощью и успокоения в вымышленной ситуации.|在虚构紧急情况下练习安全交流、求助和安抚。',
+ mod_negotiator:'Xayoliy nizoda hurmatli, tinch va xolis muloqotni mashq qildiring.|Practise respectful, calm and impartial communication in a fictional disagreement.|Практика уважительного, спокойного и нейтрального общения в вымышленном споре.|练习虚构争议中的尊重、冷静与中立交流。',
+ mod_cyber:'Xayoliy shubhali xabar bo‘yicha xavfsiz kiberxabardorlik dialogi: tekshirish, maxfiylik, yordamga murojaat.|Start a fictional cyber-awareness dialogue about a suspicious message: verification, privacy and seeking help.|Начни вымышленный диалог о подозрительном сообщении: проверка, конфиденциальность и обращение за помощью.|练习可疑信息的虚构网络安全对话：核实、隐私与求助。',
+ mod_second:'Xayoliy xizmat muloqoti uchun qisqa mashq bering. Javobimni tuzating, keyin qayta urinib ko‘rishimga imkon bering.|Give a short fictional professional communication exercise; correct my reply and let me try again.|Дай короткое вымышленное упражнение, исправь ответ и предложи повторить.|提供虚构职业交流练习，纠正回答并允许重试。'
+ };
+ navigateTo('simulator');let text=lfAc(prompts[id]||prompts.mod_dynamic);lfAcThread('simulator').draft=text;renderSection();
+}
+async function lfAcOverview(){const uid=state.session.uid,program=state.program;try{let [a,m]=await Promise.all([db.from('lf_lab_practice').select('score,created_at',{count:'exact'}).eq('student_id',uid).eq('program',program).order('created_at',{ascending:false}).limit(1000),db.from('lf_mock_attempts').select('id',{count:'exact',head:true}).eq('student_id',uid).eq('program',program).not('reviewed_at','is',null)]);if(state.session?.uid!==uid||state.page!=='home'||state.program!==program)return;let r=unwrap(a);if(m.error)throw m.error;let x=el('lfAcHomeAttempts'),y=el('lfAcHomeMock');if(x)x.textContent=String(a.count??r.length);if(y)y.textContent=String(m.count??0)+'/12';}catch{}}
+async function lfAcAchievements(root){const uid=state.session.uid,program=state.program;root.innerHTML='<div class="card form-stack"><h2>'+esc(lfAc('Yutuqlar|Achievements|Достижения|学习成就'))+'</h2><div id="lfAcAchievementRows">—</div>'+lfAcBtn(lfAc('Mening sertifikatlarim|My certificates|Мои сертификаты|我的证书'),"location.href='cert.html'")+'</div>';try{const [a,b]=await Promise.all([db.from('lf_lab_practice').select('id',{count:'exact',head:true}).eq('student_id',uid).eq('program',program).eq('score',100),db.from('lf_mock_attempts').select('exam_no,reading_score,listening_score,writing_score,speaking_score,reviewed_at').eq('student_id',uid).eq('program',program).not('reviewed_at','is',null).order('exam_no')]);if(state.session?.uid!==uid||state.page!=='achievements'||state.program!==program)return;if(a.error||b.error)throw Error();el('lfAcAchievementRows').innerHTML='<div class="card-elev"><h3>'+esc(lfAc('100% bajarilgan mashqlar|Perfect practice attempts|Упражнения на 100%|满分练习'))+': '+(a.count??0)+'</h3></div>'+b.data.map(r=>'<div class="card-elev" style="margin:8px 0">Mock '+r.exam_no+' · '+esc(lfMockBreakdown(r))+'</div>').join('');}catch{}}
+function lfAcQuizExplain(){const q=lfAcQuiz;if(!q?.done)return;const text=lfAc('Quyidagi mashqdagi xatolarimni tushuntir va yangi topshiriq ber: |Explain my errors in this exercise and give a new task: |Объясни ошибки в упражнении и дай новое задание: |解释以下练习中的错误并给出新任务：')+'\n'+q.qs.map((x,j)=>x.q+' / '+x.opts[q.answers[j]]+' → '+x.opts[x.key]).join('\n');navigateTo('chat');lfAcThread('chat').draft=text;renderSection()}
 
 restore();
 </script>
