@@ -2387,6 +2387,90 @@ async function restore(){
       ["tintuv|search warrant|обыск|搜查","tintuv|обыск|search"],
       ["ma'muriy sud|administrative court|административный суд|行政法院","ma'muriy sud|административный суд|administrative court"]
     ];
+
+    // Everyday-language variants, with references resolved against the actual indexed documents.
+    // These references are candidates, not determinations of legal liability.
+    const LF_CASE_ROUTES=[
+      ["fohisha|fohishaboz|foxisha|foxijaboz|fohijaboz|fohishalik|prostitut|sex work|проституц|卖淫|嫖娼",{"mjk":["190"],"jk":["131"]}],
+      ["qotillik|qotil|odam oldir|odam oldur|odamni oldir|insonni oldir|murder|homicide|убийств|убил|杀人|谋杀",{"jk":["97","98","100","102"]}],
+      ["avariya|avaria|avariy|avtohalokat|avtoavariya|mashina ur|mashinani ur|mashinamni ur|mashina toqnash|mashina urib|yol transport hodisa|yth|dtp|traffic accident|car crash|car accident|дтп|авари|сбил|车祸|交通事故",{"mjk":["133","134","137"],"jk":["266"]}],
+      ["ogirla|ogrilik|ogirlik|ogirlat|ugirla|ugrilik|steal|stole|stolen|theft|краж|украл|盗窃|被盗|偷",{"jk":["169"]}],
+      ["firibgar|aldab|aldash|aldadi|scam|fraud|мошен|обман|诈骗",{"jk":["168"]}],
+      ["talonchi|talonchilik|robbery|грабеж|грабёж|抢夺",{"jk":["166"]}],
+      ["bosqinchilik|bosqinchi|armed robbery|разбой|抢劫",{"jk":["164"]}],
+      ["tovlamachi|shantaj|extortion|шантаж|вымогатель|勒索",{"jk":["165"]}],
+      ["mashina olib qoch|mashinani olib qoch|avtomobil olib qoch|car theft|joyride|угон|偷车",{"jk":["267"]}],
+      ["mast hayda|mast holda hayda|ichib mashina|mast mashina|drunk driving|drink driving|нетрезв|пьяный за рулем|酒驾",{"mjk":["131"],"jk":["261¹"]}],
+      ["tezlik oshir|tezlikni oshir|radar|speeding|превышение скорости|超速",{"mjk":["128³"]}],
+      ["qizil chiroq|svetofor|red light|красный свет|светофор|闯红灯",{"mjk":["128⁴"]}],
+      ["telefon ushlab hayda|rulda telefon|phone while driving|телефон за рулем|开车打电话",{"mjk":["128¹"]}],
+      ["avariya joyidan ket|hodisa joyidan ket|hit and run|скрылся с места дтп|肇事逃逸",{"mjk":["137"]}],
+      ["haydovchilik guvohnoma yoq|prava yoq|without license|без прав|无证驾驶",{"mjk":["135"]}],
+      ["kaltak|urishib|urdi|tan jarohat|shikast yetkaz|assault|телесн|побои|殴打",{"jk":["104","105","109"],"mjk":["52"]}],
+      ["haqorat|sokdi|sokish|insult|оскорб|侮辱",{"mjk":["41"],"jk":["140"]}],
+      ["tuhmat|yolgon gap tarqat|slander|defamation|клевет|诽谤",{"mjk":["40"],"jk":["139"]}],
+      ["pora|poraxo|bribery|bribe|взятк|贿赂",{"jk":["210","211","212"]}],
+      ["bezori|bezorilik|janjal|hooligan|хулиган|寻衅滋事",{"mjk":["183"],"jk":["277"]}],
+      ["giyohvand|narkotik|narkotika|drug possession|наркотик|毒品",{"mjk":["56"],"jk":["273","276"]}],
+      ["oilaviy zoravon|oilada zoravon|erim urdi|xotinini ur|domestic violence|семейное насилие|家庭暴力",{"mjk":["59²"],"jk":["126¹"]}],
+      ["ajralish|ajrash|ajrim|divorce|развод|离婚",{"oila":["37","38","40","41"]}],
+      ["aliment|bola puli|child support|alimony|алимент|抚养费",{"oila":["96","98","99"],"jk":["122"]}],
+      ["nikoh yoshi|yoshga tolmay nikoh|marriage age|брачный возраст|婚龄",{"oila":["15"],"mjk":["47³"],"jk":["125¹"]}],
+      ["bola asrab|farzandlikka|adopt a child|усынов|收养",{"oila":["151","152"]}],
+      ["ushlab tur|ushlab ket|hibs|qamal|detention|arrest|задерж|拘留",{"jpk":["220","221","224","226"]}],
+      ["advokat|himoyachi|lawyer|counsel|адвокат|защитник|律师",{"jpk":["24","49","50","51"]}],
+      ["tintuv|uy tintuv|search warrant|обыск|搜查",{"jpk":["158","159","160"]}],
+      ["aybsiz|innocent|невинов|无罪",{"jpk":["23"],"constitution":["28"]}],
+      ["qiynoq|qiynash|torture|пытк|酷刑",{"jk":["235"],"constitution":["26"]}],
+      ["shaxsiy malumot|personal data|персональн|个人信息",{"mjk":["46²"],"jk":["141²"]}],
+      ["hujjat soxta|qalbaki hujjat|qalbakilashtir|fake document|forgery|подделк документов|伪造证件",{"jk":["228"]}],
+      ["yolgon guvohlik|yolgon korsatma|false testimony|perjury|ложные показания|伪证",{"jk":["238"]}],
+      ["sudga murojaat|ma muriy sud|mamuriy sud|administrative court|административный суд|行政法院",{"msik":["4","26","27"]}],
+      ["shikoyat|appeal|жалоб|обжал|申诉",{"jpk":["27"],"msik":["4"]}]
+    ];
+    const LF_EXTRA_STOP = new Set("qilish qilgan qilyapti qildi qilar qilishdi qilmoq qilaymi qilsa qilishni shugullanish shugullanadi shugillanish shugillanadi shugullan qanaqa qannay mumkin misol odamlar shaxslar holatda holatlarda haqida jazo jazosi javobgarlik qonunchilik tartibi tartibida mashina avtomobil telefon voqea biror kimdir".split(" "));
+    function lfEditDistance(a,b,max){
+      if(Math.abs(a.length-b.length)>max)return max+1;
+      let prev=Array.from({length:b.length+1},(_,i)=>i);
+      for(let i=1;i<=a.length;i++){
+        const next=[i];let min=i;
+        for(let j=1;j<=b.length;j++){const v=Math.min(prev[j]+1,next[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));next.push(v);min=Math.min(min,v)}
+        if(min>max)return max+1;prev=next;
+      }return prev[b.length];
+    }
+    function lfCaseRouteMatch(q,words){
+      const hits=new Map();
+      for(const [raw,refs] of LF_CASE_ROUTES){
+        const terms=raw.split("|").map(lfLegalNorm);
+        const exact=terms.some(t=>t.length>=2&&q.includes(t));
+        const fuzzy=!exact&&terms.some(t=>t.length>=6&&!t.includes(" ")&&words.some(w=>w.length>=6&&w[0]===t[0]&&lfEditDistance(w,t,w.length>8?2:1)<=(w.length>8?2:1)));
+        if(!exact&&!fuzzy)continue;
+        let ordinal=0;for(const [doc,nums] of Object.entries(refs)) nums.forEach((n)=>{const score=(exact?86:60)-Math.min(ordinal++,7)*3;const key=doc+"-"+n;hits.set(key,Math.max(hits.get(key)||0,score))});
+      }
+      return hits;
+    }
+    // Cached title words from every real article; use a bounded fuzzy match to recover spelling errors
+    // even if the situation is not explicitly included in the everyday-language dictionary.
+    let LF_FUZZY_TITLE_CACHE={};
+    function lfFuzzyTerms(words,lang){
+      if(!LF_FUZZY_TITLE_CACHE[lang]){
+        const set=new Set();
+        for(const doc of LF_LEGAL_IDS){const key=LF_ARTICLES[doc+"-"+lang]?doc+"-"+lang:doc+"-uz";for(const r of LF_ARTICLES[key]||[]) for(const w of lfLegalNorm(r[1]).split(" "))if(w.length>=5&&!LF_SEARCH_STOP.has(w)&&!LF_EXTRA_STOP.has(w))set.add(w)}
+        LF_FUZZY_TITLE_CACHE[lang]=[...set];
+      }
+      const map=new Map();
+      for(const w of words.slice(0,9)){
+        if(w.length<5||LF_EXTRA_STOP.has(w))continue;
+        const limit=w.length>=8?2:1, candidates=[];
+        for(const t of LF_FUZZY_TITLE_CACHE[lang]){
+          if(t[0]!==w[0]||t===w||Math.abs(t.length-w.length)>limit)continue;
+          const d=lfEditDistance(w,t,limit);if(d<=limit)candidates.push([t,d]);
+        }
+        candidates.sort((a,b)=>a[1]-b[1]||Math.abs(a[0].length-w.length)-Math.abs(b[0].length-w.length));
+        for(const [t,d] of candidates.slice(0,5))map.set(t,Math.max(map.get(t)||0,d===1?7:4));
+      }
+      return map;
+    }
     function lfLegalNorm(v){return String(v).normalize("NFC").toLocaleLowerCase().replace(/[ʻʼ‘’'\u0060´]/g,"").replace(/ё/g,"е").replace(/[^\p{L}\p{N}⁰¹²³⁴⁵⁶⁷⁸⁹]+/gu," ").trim()}
     const LF_SEARCH_STOP=new Set("men meni mening menga qaysi qanday nima uchun bu shu holat boyicha haqida modda qonun kodeks bilan ekan bir edi ketdi ketishdi mumkin bormi qilsa nima qiladi nma qilay shaxs odam pul my me i the a an is was were of in and what which legal law article code for to with can on how do does if has have someone somebody мне меня мой я что какой какая какие по в на за и с как это ли статья статьи кодекс закон если человек его ее 的 了 吗 什么 哪个".split(" "));
     function lfLegalSearch(query,lang,scope){
@@ -2395,7 +2479,9 @@ async function restore(){
       const raw=String(query).replace(/\^([0-9]+)/g,(_,x)=>[...x].map(c=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(c)]).join(""));
       const number=(raw.match(/(?:^|\s)(\d+[⁰¹²³⁴⁵⁶⁷⁸⁹]*)(?:\s*[-–]?\s*modda\b)/i)||raw.match(/(?:статья|ст\.?|article)\s*(\d+[⁰¹²³⁴⁵⁶⁷⁸⁹]*)/i)||raw.match(/^\s*(\d+[⁰¹²³⁴⁵⁶⁷⁸⁹]*)\s*$/))?.[1];
       const topics=LF_LEGAL_TOPICS.flatMap(([triggers,terms])=>triggers.split("|").some(t=>q.includes(lfLegalNorm(t)))?terms.split("|").map(lfLegalNorm):[]);
-      const words=[...new Set(q.split(/\s+/).filter(w=>w.length>=3&&!LF_SEARCH_STOP.has(w)&&!/^\d+$/.test(w)))].slice(0,18);
+      const words=[...new Set(q.split(/\s+/).filter(w=>w.length>=3&&!LF_SEARCH_STOP.has(w)&&!LF_EXTRA_STOP.has(w)&&!/^\d+$/.test(w)))].slice(0,18);
+      const routed=number?new Map():lfCaseRouteMatch(q,words);
+      const fuzzy=number?new Map():lfFuzzyTerms(words,lang);
       const results=[];
       for(let i=0;i<LF_LEGAL_IDS.length;i++){
         if(scope!=="all"&&scope!==LF_LEGAL_IDS[i])continue;
@@ -2405,20 +2491,22 @@ async function restore(){
           const [num,title,page,body]=records[n];
           if(number&&num!==number)continue;
           const t=lfLegalNorm(title), b=lfLegalNorm(body);
-          let score=number?100:0, relevant=0;
+          const routeScore=routed.get(LF_LEGAL_IDS[i]+"-"+num)||0;
+          let score=number?100:routeScore, relevant=routeScore?1:0;
           for(const term of topics){if(t.includes(term)){score+=30;relevant++}else if(b.includes(term)){score+=5;relevant++}}
           for(const w of words){if(t.includes(w)){score+=13;relevant++}else if(b.includes(w)){score+=2;relevant++}
             else if(w.length>6&&t.includes(w.slice(0,Math.max(4,w.length-3)))){score+=5;relevant++}}
+          if(!number){const titleWords=new Set(t.split(" "));for(const [term,weight] of fuzzy){if(titleWords.has(term)){score+=weight;relevant++}}}
           if(!number&&!relevant)continue;
           if(q.length>4&&t.includes(q))score+=20;
-          if(!number&&score<5)continue;
+          if(!number&&(score<7||(routed.size&&routeScore===0&&score<25)))continue;
           results.push({i,n,picked,num,title,page,body,score,book:LF_LEGAL_DOCS[i][0][idx]});
         }
       }
       return results.sort((a,b)=>b.score-a.score||a.i-b.i||a.page-b.page).slice(0,20);
     }
     function lfContextLabels(lang){return ({
-      uz:{heading:"Vaziyat yoki modda bo‘yicha qidirish",placeholder:"Masalan: telefonimni o‘g‘irlashdi, 169-modda, aliment…",button:"Qidirish",all:"Barcha hujjatlar",hint:"So‘zlar va huquqiy atamalar asosida mos moddalar topiladi. Natija yakuniy huquqiy xulosa emas; amaldagi tahrirni tekshiring.",result:"Mos kelishi mumkin bo‘lgan moddalar",none:"Mos modda topilmadi. Boshqa huquqiy atama yoki aniq modda raqamini kiriting.",text:"Moddaning ajratilgan matni",open:"Manba sahifasini ochish",fallback:"Matn o‘zbek tilida; tanlangan tilda to‘liq tarjima mavjud emas.",empty:"Vaziyat yoki modda raqamini kiriting."},
+      uz:{heading:"Vaziyat yoki modda bo‘yicha qidirish",placeholder:"Masalan: qotillik, mashina avariyasi, fohishabozlik, 169-modda…",button:"Qidirish",all:"Barcha hujjatlar",hint:"Oddiy iboralar, imlo xatolari va huquqiy atamalar asosida mos moddalar topiladi. Natija yakuniy huquqiy xulosa emas; amaldagi tahrirni tekshiring.",result:"Mos kelishi mumkin bo‘lgan moddalar",none:"Mos modda topilmadi. Boshqa huquqiy atama yoki aniq modda raqamini kiriting.",text:"Moddaning ajratilgan matni",open:"Manba sahifasini ochish",fallback:"Matn o‘zbek tilida; tanlangan tilda to‘liq tarjima mavjud emas.",empty:"Vaziyat yoki modda raqamini kiriting."},
       ru:{heading:"Поиск по ситуации или статье",placeholder:"Например: украли телефон, статья 169, алименты…",button:"Искать",all:"Все документы",hint:"Поиск по словам и правовым терминам. Результаты не являются юридическим заключением; проверяйте актуальную редакцию.",result:"Возможно подходящие статьи",none:"Статьи не найдены. Уточните термин или номер статьи.",text:"Извлечённый текст статьи",open:"Открыть страницу источника",fallback:"Текст на узбекском; полного перевода пока нет.",empty:"Введите ситуацию или номер статьи."},
       en:{heading:"Search by situation or article",placeholder:"Example: stolen phone, article 169, divorce…",button:"Search",all:"All documents",hint:"Matches use legal terms and keywords, not a legal determination. Check the current version.",result:"Potentially relevant articles",none:"No matching articles. Try a legal term or article number.",text:"Extracted article text",open:"Open source page",fallback:"The text is in Uzbek; a complete translation is not available.",empty:"Enter a situation or article number."},
       zh:{heading:"按情境或条文搜索",placeholder:"例如：手机被盗、离婚、169…",button:"搜索",all:"所有法律文件",hint:"根据关键词和法律术语匹配，不构成法律结论。请核对现行法律。",result:"可能相关的条文",none:"没有匹配的条文。请尝试其他术语或条文编号。",text:"提取的条文文本",open:"打开原文页面",fallback:"乌兹别克语原文；尚无完整译文。",empty:"请输入情境或条文编号。"}
