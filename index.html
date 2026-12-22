@@ -2214,11 +2214,21 @@ async function rows(table,order){
   out.push(...page);if(page.length<500)return out;
  }
 }
+async function loadTeacherCertificateRows(){
+ const out=[];
+ for(let offset=0;;offset+=500){
+  const data=unwrap(await db.from('lf_certificates').select('id,student_id,period,issued_at').is('revoked_at',null).order('issued_at',{ascending:false}).order('id').range(offset,offset+499));
+  out.push(...data);if(data.length<500)return out;
+ }
+}
 async function syncCloud(){
  const s=state.session;
  if(!s)return;
  const [users,tasks,answers,grades]=await Promise.all([rows('students','user_id'),rows('assignments','id'),rows('submissions','assignment_id'),rows('grades','student_id')]);
+ let certificates=[],certificateError=false;
+ if(s.role==="teacher"){try{certificates=await loadTeacherCertificateRows()}catch(e){certificateError=true}}
  if(state.session!==s)return;
+ state.teacherCertificates=certificates;state.teacherCertificatesError=certificateError;
  const scores=new Map(grades.map(g=>[g.student_id,g.grade]));
  state.students=users.map(u=>({id:u.user_id,name:u.full_name,program:u.program.toLowerCase(),login:u.user_id.slice(0,8),grade:scores.get(u.user_id)??null}));
  state.assignments=tasks.sort((a,b)=>a.due.localeCompare(b.due)).map(a=>{
@@ -2270,15 +2280,18 @@ async function handleTeacherAssignTask(e){
  });
 }
 function today(){return new Date(Date.now()+18000000).toISOString().slice(0,10)}
+function formatGrade(p){return p==null?"Baholanmagan":(Number(p)/10).toLocaleString("uz-UZ",{minimumFractionDigits:0,maximumFractionDigits:1})+"/10 · "+Number(p)+"%"}
+function gradeInputValue(p){return p==null?"":String(Number(p)/10)}
 async function saveStudentGrade(student_id){
- const input=el('gradeInp-'+student_id),grade=input.valueAsNumber;
- if(!Number.isInteger(grade)||grade<0||grade>100)return showToast("0–100 oralig‘ida butun son kiriting.");
+ const input=el('gradeInp-'+student_id),score=input.valueAsNumber;
+ const grade=Math.round(score*10);
+ if(!Number.isFinite(score)||score<0||score>10||Math.abs(score*10-grade)>1e-7)return showToast("0–10 ball kiriting (masalan, 8.5).");
  try{
  const record={grade,teacher_id:state.session.uid};
  const q=db.from('lf_grades');
  if(state.students.find(s=>s.id===student_id).grade===null)unwrap(await q.insert({...record,student_id}));
  else unwrap(await q.update(record).eq('student_id',student_id).select().single());
- await syncCloud();showToast("Baho saqlandi.");
+ await syncCloud();showToast("Baho saqlandi: "+formatGrade(grade));
  }catch(e){showToast(reason(e))}
 }
 function toggleAssignment(id){
@@ -2566,7 +2579,7 @@ if(state.session?.role==='student'){
         metricWrap.style.display = "inline-flex";
         if (labelEl) labelEl.textContent = "Ball";
         const stu = state.students.find((s) => s.id === state.session?.studentId);
-valEl.textContent = (stu?.grade!=null?stu.grade+"%":"Baholanmagan")+" • "+state.xp+" XP";
+valEl.textContent = formatGrade(stu?.grade)+" • "+state.xp+" XP";
       }
     }
     function renderWorkspaceChrome() {
@@ -2632,6 +2645,8 @@ valEl.textContent = (stu?.grade!=null?stu.grade+"%":"Baholanmagan")+" • "+stat
           const girlsCount = allStu.filter(s => s.gender === "F").length;
 const graded=allStu.filter(u=>u.grade!=null);const avgGrade=graded.length?Math.round(graded.reduce((x,y)=>x+y.grade,0)/graded.length):"—";
           const excellentCount = allStu.filter(s => (Number(s.grade) || 0) >= 90).length;
+          const certificateRows=state.teacherCertificates||[];
+          const certifiedCount=new Set(certificateRows.map(r=>r.student_id)).size;
           container.innerHTML = `
             <div class="card form-stack">
               <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
@@ -2647,12 +2662,16 @@ const graded=allStu.filter(u=>u.grade!=null);const avgGrade=graded.length?Math.r
                 </div>
                 <div class="card-elev" style="padding:10px;text-align:center;">
                   <div style="font-size:11px;color:var(--text-muted)">O‘rtacha natija</div>
-                  <div style="font-size:18px;font-weight:900;color:var(--accent-primary);">${avgGrade}%</div>
+                  <div style="font-size:18px;font-weight:900;color:var(--accent-primary);">${esc(avgGrade==="—"?"—":formatGrade(avgGrade))}</div>
                 </div>
                 <div class="card-elev" style="padding:10px;text-align:center;">
-                  <div style="font-size:11px;color:var(--text-muted)">A‘lo (90%+)</div>
+                  <div style="font-size:11px;color:var(--text-muted)">A‘lo (9/10 va yuqori)</div>
                   <div style="font-size:18px;font-weight:900;color:#10b981;">${excellentCount} ta</div>
                 </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between">
+                <strong>🏅 Sertifikat olgan kursantlar: ${state.teacherCertificatesError?"—":certifiedCount}</strong>
+                <button type="button" class="btn-secondary" onclick="location.href='cert.html'">Berilgan sertifikatlar ro‘yxati</button>
               </div>
               <div id="teaStudentsGrid" class="grid-2">
                 ${allStu.map((s, idx) => {
@@ -2669,12 +2688,19 @@ const graded=allStu.filter(u=>u.grade!=null);const avgGrade=graded.length?Math.r
 ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
                         </div>
                       </div>
-                      <span style="font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px;background:${statusColor}22;color:${statusColor};white-space:nowrap;">${statusText} ${s.grade==null?"":g+"%"}</span>
+                      <span style="font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px;background:${statusColor}22;color:${statusColor};white-space:nowrap;">${statusText} ${s.grade==null?"":esc(formatGrade(g))}</span>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;">
-                      <label class="field-label" style="margin:0">Baho (%):</label>
-                      <input id="gradeInp-${esc(s.id)}" type="number" min="0" max="100" value="${esc(s.grade)}" class="input-control" style="width:80px;padding:6px 8px;font-size:12px" />
+                      <label class="field-label" style="margin:0">Baho (0–10):</label>
+                      <input id="gradeInp-${esc(s.id)}" type="number" min="0" max="10" step="0.1" value="${esc(gradeInputValue(s.grade))}" class="input-control" style="width:80px;padding:6px 8px;font-size:12px" />
                       <button type="button" class="btn-primary" style="padding:7px 12px;font-size:12px" onclick="saveStudentGrade('${esc(s.id)}')">Saqlash</button>
+                    </div>
+                    <div style="display:grid;gap:6px;border-top:1px solid var(--border-subtle);padding-top:8px">
+                      ${state.teacherCertificatesError?'<span style="font-size:12px;color:var(--text-muted)">Sertifikatlar ro‘yxatini yuklab bo‘lmadi.</span>':certificateRows.filter(r=>r.student_id===s.id).map(r=>`
+                        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
+                          <span style="font-weight:700;font-size:12px;color:var(--accent-primary)">🏅 ${esc(r.period.slice(0,7))} · Sertifikat</span>
+                          <a class="btn-secondary" style="text-decoration:none;font-size:12px" href="cert.html?id=${encodeURIComponent(r.id)}&amp;print=1" target="_blank" rel="noopener">⬇ PDF yuklash</a>
+                        </div>`).join("")||'<span style="font-size:12px;color:var(--text-muted)">Sertifikat hali berilmagan</span>'}
                     </div>
                   </div>
                 `;
@@ -2702,6 +2728,11 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
               </div>
             </div>
             <div style="font-size:48px">⚡</div>
+          </div>
+          <div class="card" style="margin-bottom:14px;padding:15px">
+            <div style="font-size:13px;font-weight:800">O‘qituvchi bahosi</div>
+            <strong style="font-size:24px;color:var(--accent-primary)">${esc(formatGrade(state.students.find(s=>s.id===state.session.studentId)?.grade))}</strong>
+            <div style="font-size:12px;color:var(--text-muted)">10 ballik tizim · 1 ball = 10%</div>
           </div>
           <div class="stats-grid">
             <div class="card-elev"><strong>${state.streak}</strong><div style="font-size:11px;color:var(--text-muted)">Streak</div></div>
