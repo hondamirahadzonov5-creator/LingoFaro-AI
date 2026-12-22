@@ -1138,6 +1138,7 @@
             <strong>LingoFaro.AI</strong> — bu o‘quv kurslari, mashg‘ulot laboratoriyalari, topshiriqlar va baholashni qulay boshqarish platformasi. <strong>Student</strong> bo‘limiga ro‘yxatdan o‘tib kiring yoki <strong>O‘qituvchi</strong> maxsus login-paroli bilan ishchi maydonga o‘ting.
           </p>
           <div class="hero-actions">
+            <a class="btn-secondary" href="verify.html" style="text-decoration:none">🏅 Sertifikatni tekshirish</a>
             <button type="button" id="heroRegBtn" class="btn-primary" onclick="openAuthFocus('student', 'register')">
               🎓 Ro‘yxatdan o‘tish
             </button>
@@ -2246,6 +2247,8 @@ async function enter(user,requiresTeacher=false){
  state=Object.assign(createInitialState(),{lang:state.lang,theme:state.theme,snow:state.snow,activeRoleTab:role,page:isTeacher?'tea_dashboard':'home',program:profile?.program.toLowerCase()||'en',session:{role,studentId:profile?.user_id,name:profile?.full_name||'O‘qituvchi',login:user.email,uid:user.id}});
  try{const cache=JSON.parse(localStorage.getItem('lf-practice-'+user.id)||'{}');for(const k of practiceKeys)if(k in cache)state[k]=cache[k]}catch{}
  await syncCloud();
+ const certificateRef=new URLSearchParams(location.search).get('certificate');
+ if(certificateRef&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(certificateRef))location.replace('cert.html?id='+encodeURIComponent(certificateRef));
  }catch(e){if(n===epoch){state.session=null;await db.auth.signOut({scope:'local'})}throw e}
 }
 function clearView(){
@@ -2383,6 +2386,7 @@ if(state.session?.role==='student'){
             <button type="button" class="nav-item ${state.page === "tea_dashboard" ? "active" : ""}" data-page="tea_dashboard" onclick="navigateTo('tea_dashboard')"><span>📊</span><span data-nav="tea_dashboard">${esc(tr("nav_tea_dashboard"))}</span></button>
             <button type="button" class="nav-item ${state.page === "tea_tasks" ? "active" : ""}" data-page="tea_tasks" onclick="navigateTo('tea_tasks')"><span>📝</span><span data-nav="tea_tasks">${esc(tr("nav_tea_tasks"))}</span></button>
             <button type="button" class="nav-item ${state.page === "tea_students" ? "active" : ""}" data-page="tea_students" onclick="navigateTo('tea_students')"><span>👥</span><span data-nav="tea_students">${esc(tr("nav_tea_students"))}</span></button>
+            <button type="button" class="nav-item" onclick="location.href='cert.html'"><span>🏅</span><span>Sertifikatlar</span></button>
             <button type="button" class="nav-item ${state.page === "versions" ? "active" : ""}" data-page="versions" onclick="navigateTo('versions')"><span>🔀</span><span data-nav="versions">${esc(tr("nav_versions"))}</span></button>
           </nav>
         `;
@@ -2429,6 +2433,7 @@ if(state.session?.role==='student'){
             <button type="button" class="nav-item ${state.page === "placement" ? "active" : ""}" data-page="placement" onclick="navigateTo('placement')"><span>🎯</span><span data-nav="placement">${esc(tr("nav_placement"))}</span></button>
             <button type="button" class="nav-item ${state.page === "progress" ? "active" : ""}" data-page="progress" onclick="navigateTo('progress')"><span>📈</span><span data-nav="progress">${esc(tr("nav_progress"))}</span></button>
             <button type="button" class="nav-item ${state.page === "achievements" ? "active" : ""}" data-page="achievements" onclick="navigateTo('achievements')"><span>🏆</span><span data-nav="achievements">${esc(tr("nav_achievements"))}</span></button>
+            <button type="button" class="nav-item" onclick="location.href='cert.html'"><span>🏅</span><span>Mening sertifikatlarim</span></button>
             <button type="button" class="nav-item ${state.page === "versions" ? "active" : ""}" data-page="versions" onclick="navigateTo('versions')"><span>🔀</span><span data-nav="versions">${esc(tr("nav_versions"))}</span></button>
           </nav>
         `;
