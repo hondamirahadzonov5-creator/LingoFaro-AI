@@ -2393,7 +2393,7 @@ async function restore(){
     }
 
     const PAGE_GROUP_MAP = {
-      home: "workspace", plans: "workspace", roadmap: "workspace", courses: "workspace", legal_library: "workspace", intellect: "workspace",
+      home: "workspace", plans: "workspace", roadmap: "workspace", courses: "workspace", intellect: "workspace",
       innovative: "labs", chinese: "labs", speaking: "labs", listening: "labs", reading: "labs", writing: "labs",
       grammar: "labs", vocab: "labs", chat: "labs", simulator: "labs",
       placement: "perf", progress: "perf", achievements: "perf", versions: "perf",
@@ -2408,7 +2408,7 @@ async function restore(){
       renderSidebarNavigation();
     }
     function navigateTo(pageKey) {
-      state.page = pageKey || (state.session?.role === "teacher" ? "tea_dashboard" : "home");
+      state.page = (pageKey === "legal_library" ? "courses" : pageKey) || (state.session?.role === "teacher" ? "tea_dashboard" : "home");
       const grp = PAGE_GROUP_MAP[state.page];
       if (grp && state.navOpenGroups) {
         state.navOpenGroups[grp] = true;
@@ -2424,7 +2424,7 @@ if(state.session?.role==='student'){
 }
       state.program = code;
       state.courseFilter = code;
-      if (code === "zh" && state.page !== "legal_library") {
+      if (code === "zh" && !["courses","legal_library"].includes(state.page)) {
         state.page = "chinese";
       }
       persistState();
@@ -2471,7 +2471,6 @@ if(state.session?.role==='student'){
             <button type="button" class="nav-item ${state.page === "home" ? "active" : ""}" data-page="home" onclick="navigateTo('home')"><span>⊞</span><span data-nav="home">${esc(tr("nav_home"))}</span></button>
             <button type="button" class="nav-item ${state.page === "roadmap" ? "active" : ""}" data-page="roadmap" onclick="navigateTo('roadmap')"><span>⇄</span><span data-nav="roadmap">${esc(tr("nav_roadmap"))}</span></button>
             <button type="button" class="nav-item ${state.page === "courses" ? "active" : ""}" data-page="courses" onclick="navigateTo('courses')"><span>📚</span><span data-nav="courses">${esc(tr("nav_courses"))}</span></button>
-            <button type="button" class="nav-item ${state.page === "legal_library" ? "active" : ""}" data-page="legal_library" onclick="navigateTo('legal_library')"><span>⚖️</span><span>${esc(lfLegalLabels(state.program).nav)}</span></button>
             <button type="button" class="nav-item ${state.page === "intellect" ? "active" : ""}" data-page="intellect" onclick="navigateTo('intellect')"><span>🎬</span><span data-nav="intellect">${esc(tr("nav_intellect"))}</span></button>
           </nav>
           <!-- 2. MASHG‘ULOT LABLARI -->
@@ -2654,6 +2653,7 @@ valEl.textContent = formatGrade(stu?.grade)+" • "+state.xp+" XP";
     function renderSection() {
       const container = document.getElementById("wsSectionBody");
       if (!container || !state.session) return;
+      if (state.page === "legal_library") { state.page = "courses"; persistState(); }
       renderWorkspaceChrome();
       const pg = state.page;
       const pInfo = PROG_INFO[state.program] || PROG_INFO.en;
@@ -2768,7 +2768,7 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
       // Student bo'limlari
       if (pg === "home") {
         const word = state.dailyWords[state.wordIdx % state.dailyWords.length];
-        const listCourses = state.courses.filter((c) => state.courseFilter === "all" || c.lang === state.courseFilter);
+        const legalLangIndex = {uz:0,en:1,ru:2,zh:3}[state.program] ?? 0;
         container.innerHTML = `
           <div class="ws-hero">
             <div>
@@ -2799,20 +2799,10 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
               <div class="card">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
                   <h3 style="margin:0;font-size:16px;font-weight:800">${esc(tr("nav_courses"))}</h3>
-                  <div class="lang-group">
-                    ${["all", "en", "ru", "uz", "zh"].map((f) => `
-                      <button type="button" class="lang-btn ${state.courseFilter === f ? "active" : ""}" onclick="state.courseFilter='${f}';persistState();renderSection()">${f.toUpperCase()}</button>
-                    `).join("")}
-                  </div>
+                  <button type="button" class="btn-secondary" onclick="navigateTo('courses')">${esc(lfReaderLabels(state.program).read)}</button>
                 </div>
-                ${listCourses.map((c) => `
-                  <div style="padding:10px 0;border-bottom:1px solid var(--border-subtle)">
-                    <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700">
-                      <span>${c.emoji} ${esc(c.title)}</span>
-                      <span>${c.pct}%</span>
-                    </div>
-                    <div class="progress-bar"><div class="progress-fill" style="width:${c.pct}%"></div></div>
-                  </div>
+                ${LF_LEGAL_DOCS.map((r) => `
+                  <div style="padding:10px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;font-weight:700">📖 ${esc(r[0][legalLangIndex])}</div>
                 `).join("")}
               </div>
               <div class="card">
@@ -2902,29 +2892,7 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
         `;
         return;
       }
-      if (pg === "legal_library") { lfRenderLegal(container, state.program); return; }
-      if (pg === "courses") {
-        container.innerHTML = `
-          <div class="card form-stack">
-            <h3 style="margin:0;font-size:20px;font-weight:900">${esc(tr("nav_courses"))}</h3>
-            <div class="grid-2">
-              ${state.courses.map((c) => `
-                <div class="card-elev form-stack">
-                  <div style="display:flex;justify-content:space-between;align-items:center">
-                    <span style="font-size:22px">${c.emoji}</span>
-                    <strong>${c.pct}%</strong>
-                  </div>
-                  <div style="font-weight:800">${esc(c.title)}</div>
-                  <div style="font-size:12px;color:var(--text-muted)">${c.lessons} ta dars</div>
-                  <div class="progress-bar"><div class="progress-fill" style="width:${c.pct}%"></div></div>
-                  <button type="button" class="btn-primary" onclick="advanceCourse('${esc(c.id)}')">Darsni davom ettirish (+15%)</button>
-                </div>
-              `).join("")}
-            </div>
-          </div>
-        `;
-        return;
-      }
+      if (pg === "courses") { lfRenderLegal(container, state.program); return; }
       if (pg === "intellect") {
         container.innerHTML = `
           <div class="card form-stack">
