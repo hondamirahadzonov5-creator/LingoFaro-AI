@@ -1250,6 +1250,12 @@ Tasdiqlangan o‘qituvchi hisobi bilan kiring.
             </form>
           </div>
         </div>
+        <section aria-label="Platforma reglamenti" style="max-width:1120px;margin:24px auto 8px;padding:14px 16px;border-top:1px solid var(--border-subtle);color:var(--text-muted);font-size:11px;line-height:1.65">
+          <strong style="font-size:12px;color:var(--text-secondary)">LingoFaro.AI — qisqacha foydalanish reglamenti</strong>
+          <p style="margin:6px 0">Platforma kursantlar, xodimlar va til o‘rganuvchilar uchun o‘zbek, ingliz, rus va xitoy tillarida A1–C1 maqsadlariga mos kasbiy ta’limni tashkil etadi. Darsliklar, terminlar, tinglab tushunish, o‘qish, yozish, gapirish, grammatika, AI Tutor, kasbiy mashqlar, yuridik manbalar, Mock imtihonlar, ustoz topshiriqlari va natijalarni kuzatish imkoniyatlari mavjud.</p>
+          <p style="margin:6px 0">Free — asosiy mashqlar; Standard — B2–C1 darsliklari, AI Tutor va esse tahlili; Pro — barcha imkoniyatlar, jumladan yuridik kutubxona, Mock va ustoz topshiriqlari. Demo tariflar faqat tanlangan til uchun faollashadi; hozircha haqiqiy to‘lov olinmaydi.</p>
+          <p style="margin:6px 0">AI tavsiyalari o‘quv maqsadida beriladi va xato qilishi mumkin. Huquqiy ma’lumot amaldagi rasmiy manbadan tekshiriladi. Mock natijalari rasmiy til sertifikati emas; yakuniy baholash ustoz tomonidan tasdiqlanadi. AI xizmatiga shaxsiy yoki maxfiy ma’lumot kiritmang; xizmat 18+ foydalanuvchilarning roziligi asosida ishlaydi.</p>
+        </section>
       </section>
       <!-- ===============================================================
            AUTHENTICATED WORKSPACE
@@ -1370,9 +1376,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       zh: { code: "ZH", name: "Xitoy tili (HSK)" }
     };
     const PLANS = {
-      free: { id: "free", name: "Free", price: "$0", period: "/ oy", desc: "Asosiy lug‘at, mashq laboratoriyalari va boshlang‘ich AI Tutor." },
-      standart: { id: "standart", name: "Standart", price: "$8.8", period: "/ oy", desc: "Writing & Esse tekshiruvi, intellektual video darsliklar va kengaytirilgan mashqlar." },
-      pro: { id: "pro", name: "Pro", price: "$15", period: "/ oy", desc: "Chuqurlashtirilgan AI tahlil, ustoz/student rollari va barcha imkoniyatlar." }
+      free: { id: "free", name: "Free", price: "$0", period: "/ oy", desc: "A1–B1 darsliklari, lug‘at va asosiy mashqlar." },
+      standart: { id: "standart", name: "Standard", price: "$8.8", period: "/ oy", desc: "Free + B2–C1 darsliklari, AI Tutor va AI esse tekshiruvi." },
+      pro: { id: "pro", name: "Pro", price: "$15", period: "/ oy", desc: "Standard + ustoz topshiriqlari, yuridik adabiyotlar va 12 ta professional Mock." }
     };
     const VIDEO_LESSONS = [
       { id: "v1", tier: "standart", title: "1. Intellektual Video Darslik — 1-qism", url: "https://1drv.ms/v/c/0ca6367172f600e4/IQAGiHWVjx2pSL9qOM-pVWqMAXbitT6YwFvpKNNGsfDtqfM?e=VVL4Zu" },
@@ -1791,6 +1797,7 @@ pillarTeacherDesc: "Teacher access required.",
         program: "en",
         courseFilter: "all",
         plan: "free",
+        demoPlans: {},
         xp: 1240,
         streak: 7,
         wordsToday: 6,
@@ -1841,7 +1848,7 @@ assignments: [],
       };
     }
 let state=createInitialState();
-const practiceKeys=['labResults','savedWords','xp','courses','activities','plan','professionalScores','professionalNotes'];
+const practiceKeys=['labResults','savedWords','xp','courses','activities','demoPlans','professionalScores','professionalNotes'];
 function persistState(){
  if(!state.session)return;
  try{localStorage.setItem('lf-practice-'+state.session.uid,JSON.stringify(Object.fromEntries(practiceKeys.map(k=>[k,state[k]]))))}catch{}
@@ -2078,7 +2085,7 @@ function persistState(){
     function updateNotificationBadge() {
       const badge = document.getElementById("notifBadgeCount");
       if (!badge) return;
-      const unreadCount = state.notifications.filter(n => !n.read).length;
+      const unreadCount = lfDemoCan("pro")?state.notifications.filter(n => !n.read).length:0;
       if (unreadCount > 0) {
         badge.textContent = unreadCount;
         badge.classList.remove("hidden");
@@ -2087,6 +2094,7 @@ function persistState(){
       }
     }
     function openNotificationsModal() {
+      if(!lfDemoCan("pro")){openModal("🔒 Pro",'<p>Ustoz topshiriqlari Pro tarifida ochiladi.</p><button class="btn-primary" onclick="closeModal();navigateTo(\'versions\')">Tariflar</button>');return;}
       // Mark as read
       state.notifications.forEach(n => n.read = true);
       persistState();
@@ -2690,13 +2698,13 @@ async function restore(){
       const shelf=container.querySelector("#lfProShelf");
       shelf.innerHTML=LF_PRO_BOOKS.map((book,i)=>({book,i})).filter(({book})=>filter==="all"||book.level===filter).map(({book,i})=>{
         const score=lfProScore(i);
-        return '<article class="card-elev form-stack" style="padding:12px;gap:12px"><div style="border:1px solid rgba(233,209,147,.55);background:linear-gradient(150deg,'+LF_PRO_PALETTE[i]+',#0f182a);border-radius:10px;color:#fff;min-height:183px;padding:16px;display:flex;flex-direction:column;justify-content:space-between"><div style="font-size:11px;letter-spacing:1.5px;color:#e7d19b;font-weight:800">LINGOFARO PROFESSIONAL</div><div><div style="font-size:14px;color:#e7d19b;font-weight:800">'+esc(book.level)+' • '+String(i+1).padStart(2,"0")+'</div><h4 style="font-size:20px;line-height:1.22;margin:8px 0 0">'+esc(book.title[idx])+'</h4></div><div style="font-size:11px;letter-spacing:.8px;color:#dce9f5">LingoFaro AI · 2026</div></div><div style="font-size:13px;color:var(--text-secondary)">'+esc(book.goal[idx])+'</div><div style="font-size:12px;color:var(--text-muted)">'+esc(score==null?ui.notDone:ui.score+": "+score+"%")+'</div><button type="button" class="btn-primary" data-pro-open="'+i+'">'+esc(ui.open)+'</button></article>';
+        return '<article class="card-elev form-stack" style="padding:12px;gap:12px"><div style="border:1px solid rgba(233,209,147,.55);background:linear-gradient(150deg,'+LF_PRO_PALETTE[i]+',#0f182a);border-radius:10px;color:#fff;min-height:183px;padding:16px;display:flex;flex-direction:column;justify-content:space-between"><div style="font-size:11px;letter-spacing:1.5px;color:#e7d19b;font-weight:800">LINGOFARO PROFESSIONAL</div><div><div style="font-size:14px;color:#e7d19b;font-weight:800">'+esc(book.level)+' • '+String(i+1).padStart(2,"0")+'</div><h4 style="font-size:20px;line-height:1.22;margin:8px 0 0">'+esc(book.title[idx])+'</h4></div><div style="font-size:11px;letter-spacing:.8px;color:#dce9f5">LingoFaro AI · 2026</div></div><div style="font-size:13px;color:var(--text-secondary)">'+esc(book.goal[idx])+'</div><div style="font-size:12px;color:var(--text-muted)">'+esc(score==null?ui.notDone:ui.score+": "+score+"%")+'</div><button type="button" class="btn-primary" data-pro-open="'+i+'">'+esc(lfDemoLevel(book.level)?ui.open:"🔒 Standard")+'</button></article>';
       }).join("");
       container.querySelectorAll("[data-pro-filter]").forEach(b=>b.onclick=()=>lfRenderBooks(container,b.dataset.proFilter));
       shelf.addEventListener("click",e=>{const b=e.target.closest("[data-pro-open]");if(b)lfOpenBook(container,Number(b.dataset.proOpen),filter)});
     }
     function lfOpenBook(container,i,filter="all"){
-      const book=LF_PRO_BOOKS[i];if(!book)return;
+      const book=LF_PRO_BOOKS[i];if(!book)return;if(!lfDemoLevel(book.level)){lfDemoLock(container,"standart");return;}
       const idx=lfProIdx(),ui=lfProUI(idx),key=lfProKey(i),questions=lfProQuestions(book,idx);
       const listen=(which)=>'<button type="button" class="btn-secondary" data-pro-listen="'+which+'">🔊 '+esc(ui.listen)+'</button>';
       const readingBlock=(title,text,which)=>'<section class="card-elev form-stack"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><h4 style="margin:0;font-size:17px">'+esc(title)+'</h4>'+listen(which)+'</div><p style="white-space:pre-wrap;line-height:1.8;margin:0">'+esc(text)+'</p></section>';
@@ -2748,8 +2756,9 @@ if(state.session?.role==='student'){
  try{unwrap(await db.from('lf_students').update({program:code.toUpperCase()}).eq('user_id',state.session.uid).select().single())}catch(e){return showToast(reason(e))}
 }
       state.program = code;
+      lfDemoSync();
       state.courseFilter = code;
-      if (code === "zh" && !["courses","legal_library","roadmap"].includes(state.page)) {
+      if (code === "zh" && !["courses","legal_library","roadmap","versions"].includes(state.page)) {
         state.page = "chinese";
       }
       persistState();
@@ -2901,20 +2910,32 @@ if(state.session?.role==='student'){
       renderHeaderStats();
       if (state.page === "vocab" || state.page === "home") renderSection();
     }
-    function setPlan(planId) {
-      if (!PLANS[planId]) return;
-      state.plan = planId;
-      if (planId !== "free") state.xp += planId === "pro" ? 150 : 80;
-      state.activities.unshift({ icon: "💎", text: `${PLANS[planId].name} (${PLANS[planId].price})`, time: "✓" });
-      persistState();
-      applyChromeState();
-      renderWorkspaceChrome();
-      renderSection();
-      showToast(`${PLANS[planId].name} (${PLANS[planId].price})`);
+    const LF_DEMO_REQUIRE={assignments:'pro',courses:'pro',mock:'pro',chat:'standart',writing:'standart'};
+    function lfDemoSync(){
+      const saved=state.demoPlans?.[state.program];
+      state.plan=Object.hasOwn(PLANS,saved)?saved:'free';
+      document.body.setAttribute('data-plan',state.plan);
     }
-    function openPaymentDialog(planId) {
-      const p = PLANS[planId] || PLANS.free;
-      openModal(esc(p.name), `<p>Sinov rejimi: tarifni bir bosishda faollashtirishingiz mumkin.</p><button class="btn-primary" onclick="setPlan('${p.id}');closeModal()">Tarifni demo rejimida sinash</button>`);
+    function lfDemoCan(min,lang=state.program){
+      if(state.session?.role==='teacher')return true;
+      const plan=state.demoPlans?.[lang]||'free';
+      return plan==='pro'||(min==='standart'&&plan==='standart')||min==='free';
+    }
+    function lfDemoLevel(level){return !['B2','C1'].includes(level)||lfDemoCan('standart')}
+    function lfDemoLock(root,min){
+      const p=PLANS[min], language=PROG_INFO[state.program]?.name||state.program;
+      root.innerHTML='<section class="card form-stack" style="text-align:center;padding:42px 16px;gap:14px"><div style="font-size:44px">🔒</div><h2 style="margin:0">'+esc(p.name+' · '+language)+'</h2><p>'+esc(lfAc('Bu bo‘lim tanlangan til uchun pullik tarifda ochiladi.|Unlock this section in a paid plan for your selected language.|Раздел открывается в платном тарифе выбранного языка.|此功能需开通当前语言的付费套餐。'))+'</p><strong style="font-size:24px">'+esc(p.price)+' / '+esc(lfAc('oy|month|месяц|月'))+'</strong><button class="btn-primary" onclick="navigateTo(&quot;versions&quot;)">'+esc(lfAc('Tariflarni ko‘rish|View plans|Тарифы|查看套餐'))+'</button><small style="color:var(--text-muted)">'+esc(lfAc('Demo: haqiqiy pul yechilmaydi.|Demo: no real charge.|Демо: без списания средств.|演示：不会扣款。'))+'</small></section>';
+    }
+    function setPlan(planId,program=state.program){
+      if(!state.session||state.session.role!=='student'||!Object.hasOwn(PLANS,planId)||!Object.hasOwn(PROG_INFO,program))return;
+      state.demoPlans={...state.demoPlans,[program]:planId};
+      lfDemoSync();persistState();applyChromeState();renderSection();
+      showToast(PROG_INFO[program].name+' · '+PLANS[planId].name+' · DEMO');
+    }
+    function openPaymentDialog(planId){
+      if(!state.session||state.session.role!=='student'||!Object.hasOwn(PLANS,planId))return;
+      const p=PLANS[planId], program=state.program;
+      openModal(esc(p.name)+' · DEMO', '<div class="form-stack"><strong>'+esc(PROG_INFO[program].name)+'</strong><p>'+esc(p.desc)+'</p><p style="font-size:22px;font-weight:800">'+esc(p.price)+' / oy</p><p>'+esc(lfAc('Hozircha bu demo. To‘lov xizmati ulanmagan; pul olinmaydi. Tarif faqat tanlangan tilda ochiladi.|This is a demo. No payment is collected; only the chosen language is unlocked.|Это демо без оплаты. Тариф действует только для выбранного языка.|当前为演示，不收取费用，仅解锁所选语言。'))+'</p><button type="button" class="btn-primary" onclick="closeModal();setPlan(&quot;'+p.id+'&quot;,&quot;'+program+'&quot;)">'+esc(lfAc('Demo tarifni faollashtirish|Activate demo plan|Активировать демо|激活演示套餐'))+'</button></div>');
     }
     function openProfileModal() {
       const s = state.session || {};
@@ -2964,9 +2985,10 @@ valEl.textContent = formatGrade(stu?.grade);
     }
     function renderWorkspaceChrome() {
       if (!state.session) return;
+      lfDemoSync();
       const isTeacher = state.session.role === "teacher";
       document.getElementById("wsRoleBadge").textContent = isTeacher ? "👨‍🏫 LingoFaro.AI • O‘QITUVCHI" : "🎓 LingoFaro.AI • STUDENT";
-      document.getElementById("wsPlanTag").textContent = `${PLANS[state.plan].name.toUpperCase()} (${PLANS[state.plan].price})`;
+      document.getElementById("wsPlanTag").textContent = `${PLANS[state.plan].name.toUpperCase()} (${PLANS[state.plan].price})${state.plan!=="free"?" · DEMO":""}`;
       document.getElementById("wsUserGreeting").textContent = state.session.name;
       const pInfo = PROG_INFO[state.program] || PROG_INFO.en;
       document.getElementById("wsUserMeta").textContent = `${state.session.login} • ${pInfo.name} (${pInfo.code})`;
@@ -2975,7 +2997,10 @@ valEl.textContent = formatGrade(stu?.grade);
       const sel = document.getElementById("activeProgSelect");
       if (sel) sel.value = state.program;
       renderSidebarNavigation();
-      renderHeaderStats();
+      renderHeaderStats();updateNotificationBadge();
+      if(!isTeacher)document.querySelectorAll('#sidebarNavContainer [data-page]').forEach(b=>{
+        const min=LF_DEMO_REQUIRE[b.dataset.page];if(min&&!lfDemoCan(min)){const label=document.createElement('span');label.textContent='🔒 '+PLANS[min].name;label.style.cssText='margin-left:auto;font-size:10px;color:var(--text-muted)';b.append(label)}
+      });
     }
     function renderSection() {
       const container = document.getElementById("wsSectionBody");
@@ -2987,6 +3012,7 @@ valEl.textContent = formatGrade(stu?.grade);
       const pInfo = PROG_INFO[state.program] || PROG_INFO.en;
       const curPlan = PLANS[state.plan] || PLANS.free;
       const isTeacher = state.session.role === "teacher";
+      if(!isTeacher&&LF_DEMO_REQUIRE[pg]&&!lfDemoCan(LF_DEMO_REQUIRE[pg])){lfDemoLock(container,LF_DEMO_REQUIRE[pg]);return;}
       if (pg === "mock" && !isTeacher) {lfMockRender(container);return;}
       if (pg === "tea_mock" && isTeacher) {lfMockTeacher(container);return;}
       if (!isTeacher && lfAcademyRender(pg,container)) return;
@@ -3146,7 +3172,9 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
         container.innerHTML = `
           <div class="card" style="margin-bottom:16px">
             <h3 style="margin:0 0 4px;font-size:20px;font-weight:900">${esc(tr(`nav_${pg}`))}</h3>
-            <p style="margin:0;font-size:12.5px;color:var(--text-muted)">${esc(curPlan.name)} (${esc(curPlan.price)})</p>
+            <p style="margin:0;font-size:12.5px;color:var(--text-muted)">${esc(curPlan.name)} (${esc(curPlan.price)}) · ${esc(pInfo.name)}</p>
+            <p style="font-size:13px;color:var(--text-secondary)">DEMO · Haqiqiy to‘lov ulanmagan. Har bir til alohida tarifga ega.</p>
+            ${!isTeacher?`<label>Tanlangan til <select class="input-control" onchange="switchProgramLang(this.value)">${Object.keys(PROG_INFO).map(k=>`<option value="${k}" ${k===state.program?'selected':''}>${esc(PROG_INFO[k].name)} · ${esc(PLANS[state.demoPlans?.[k]||'free']?.name||'Free')}</option>`).join('')}</select></label>`:''}
           </div>
           <div class="grid-3">
             ${["free", "standart", "pro"].map((k) => {
@@ -3161,7 +3189,7 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
                   </div>
                   ${k === "free"
                     ? `<button type="button" class="btn-ghost" onclick="setPlan('free')">${esc(p.name)}</button>`
-                    : `<button type="button" class="${k === "pro" ? "btn-warn" : "btn-secondary"}" onclick="openPaymentDialog('${k}')">${esc(p.name)} • ${esc(p.price)}</button>`
+                    : `<button type="button" class="${k === "pro" ? "btn-warn" : "btn-secondary"}" onclick="openPaymentDialog('${k}')">${esc(active?"Faol demo":"Demo faollashtirish")} • ${esc(p.price)}</button>`
                   }
                 </div>
               `;
@@ -3444,7 +3472,7 @@ async function lfMockRender(root){
  if(lfMockDraft&&lfMockDraft.uid!==state.session.uid){lfMockStop();lfMockDraft=null;}
  if(lfMockDraft&&lfMockDraft.uid===state.session.uid&&lfMockDraft.program===state.program){lfMockExam(root);return}
  const uid=state.session.uid,program=state.program;
- root.innerHTML='<div class="card"><h2>'+esc(lfMockName())+'</h2><p>'+esc(lfMX('12 bosqich · A1–C1 · Bepul · 4 ko‘nikma|12 stages · A1–C1 · Free · 4 skills|12 этапов · A1–C1 · Бесплатно · 4 навыка|12 阶段 · A1–C1 · 免费 · 四项技能'))+'</p><p>'+esc(lfMX('Original kasbiy mashq imtihonlari. Rasmiy CEFR yoki IELTS sertifikati emas. Keyingi bosqich ustoz avvalgisini to‘liq tekshirgach ochiladi.|Original professional practice exams, not official CEFR or IELTS certification. The next stage unlocks after teacher review.|Авторские профессиональные тренировочные экзамены, не официальная сертификация CEFR или IELTS. Следующий этап открывается после проверки преподавателем.|原创职业练习考试，不是官方CEFR或IELTS认证。教师完成评阅后解锁下一阶段。'))+'</p><div id="lfMockStatus" role="status"></div><div id="lfMockList"></div></div>';
+ root.innerHTML='<div class="card"><h2>'+esc(lfMockName())+'</h2><p>'+esc(lfMX('12 bosqich · A1–C1 · Pro · 4 ko‘nikma|12 stages · A1–C1 · Pro · 4 skills|12 этапов · A1–C1 · Pro · 4 навыка|12 阶段 · A1–C1 · Pro · 四项技能'))+'</p><p>'+esc(lfMX('Original kasbiy mashq imtihonlari. Rasmiy CEFR yoki IELTS sertifikati emas. Keyingi bosqich ustoz avvalgisini to‘liq tekshirgach ochiladi.|Original professional practice exams, not official CEFR or IELTS certification. The next stage unlocks after teacher review.|Авторские профессиональные тренировочные экзамены, не официальная сертификация CEFR или IELTS. Следующий этап открывается после проверки преподавателем.|原创职业练习考试，不是官方CEFR或IELTS认证。教师完成评阅后解锁下一阶段。'))+'</p><div id="lfMockStatus" role="status"></div><div id="lfMockList"></div></div>';
  try{
  const rows=unwrap(await db.from('lf_mock_attempts').select(LF_MOCK_FIELDS).eq('student_id',uid).eq('program',program).order('exam_no'));
  if(state.page!=='mock'||state.session?.uid!==uid||state.program!==program||!el('lfMockList'))return;
@@ -3453,6 +3481,7 @@ async function lfMockRender(root){
  }catch(e){lfMockError(e)}
 }
 function lfMockStart(n){
+ if(!lfDemoCan("pro"))return;
  if(lfMockDraft&&lfMockDraft.uid===state.session.uid){if(lfMockDraft.program!==state.program){lfMockStatus(lfMX('Avval boshqa tildagi faol mockni yakunlang.|Finish your active mock in the other language first.|Сначала завершите активный экзамен на другом языке.|请先完成其他语言的进行中考试。'));return}lfMockExam(el('wsSectionBody'));return}
  lfMockDraft={uid:state.session.uid,program:state.program,no:n,deadline:Date.now()+40*60000,r:Array(5).fill(-1),l:Array(5).fill(-1),writing:'',audio:null,mime:null,consent:false,plays:0,id:crypto.randomUUID(),orders:Array.from({length:10},()=>[0,1,2].sort(()=>Math.random()-.5))};lfMockExam(el('wsSectionBody'));
 }
@@ -3474,7 +3503,7 @@ async function lfMockRecord(){if(lfMockRecorder?.state==='recording')return;let 
 function lfMockStop(){if(lfMockRecorder?.state==='recording')lfMockRecorder.stop()}
 function lfMockFile(file){const d=lfMockDraft;if(!d||!file)return;const mime=file.type.split(';')[0];if(!['audio/webm','audio/ogg','audio/mp4','audio/wav','audio/mpeg'].includes(mime)||file.size>1400000||!file.size){lfMockStatus(lfMX('Audio turi yoki hajmi mos emas (1.4 MB).|Unsupported audio or size (1.4 MB).|Неверный тип или размер аудио (1,4 МБ).|音频格式或大小不符合要求（1.4MB）。'));return}let r=new FileReader();r.onload=()=>{if(d!==lfMockDraft)return;d.audio=String(r.result).split(',')[1];d.mime=mime;lfMockPreview();lfMockStatus('✓ Audio')};r.readAsDataURL(file)}
 function lfMockPreview(){let e=el('lfMockPreview'),d=lfMockDraft;if(e&&d?.audio){e.textContent='';let a=document.createElement('audio');a.controls=true;a.src='data:'+d.mime+';base64,'+d.audio;e.appendChild(a)}}
-async function lfMockSubmit(){const d=lfMockDraft;if(!d||d.uid!==state.session?.uid||d.sending)return;if(d.r.includes(-1)||d.l.includes(-1)||!d.writing.trim()||!d.audio||!d.consent||lfMockRecorder?.state==='recording'){lfMockStatus(lfMX('10 savol, yozuv, audio va rozilikni to‘ldiring.|Complete 10 questions, writing, audio and consent.|Заполните 10 ответов, текст, аудио и согласие.|完成10题、写作、录音和同意。'));return}d.sending=true;if(el('lfMockSend'))el('lfMockSend').disabled=true;try{unwrap(await db.from('lf_mock_attempts').insert({id:d.id,program:d.program,level:LF_MOCK_LEVELS[d.no-1],exam_no:d.no,reading_answers:d.r,listening_answers:d.l,writing:d.writing.trim(),audio_data:d.audio,audio_mime:d.mime,consent:true}));lfMockDraft=null;clearInterval(lfMockTimer);if(state.session?.uid===d.uid&&state.page==='mock')lfMockRender(el('wsSectionBody'))}catch(e){d.sending=false;if(el('lfMockSend'))el('lfMockSend').disabled=false;lfMockError(e)}}
+async function lfMockSubmit(){const d=lfMockDraft;if(!d||!lfDemoCan("pro",d.program))return;if(!d||d.uid!==state.session?.uid||d.sending)return;if(d.r.includes(-1)||d.l.includes(-1)||!d.writing.trim()||!d.audio||!d.consent||lfMockRecorder?.state==='recording'){lfMockStatus(lfMX('10 savol, yozuv, audio va rozilikni to‘ldiring.|Complete 10 questions, writing, audio and consent.|Заполните 10 ответов, текст, аудио и согласие.|完成10题、写作、录音和同意。'));return}d.sending=true;if(el('lfMockSend'))el('lfMockSend').disabled=true;try{unwrap(await db.from('lf_mock_attempts').insert({id:d.id,program:d.program,level:LF_MOCK_LEVELS[d.no-1],exam_no:d.no,reading_answers:d.r,listening_answers:d.l,writing:d.writing.trim(),audio_data:d.audio,audio_mime:d.mime,consent:true}));lfMockDraft=null;clearInterval(lfMockTimer);if(state.session?.uid===d.uid&&state.page==='mock')lfMockRender(el('wsSectionBody'))}catch(e){d.sending=false;if(el('lfMockSend'))el('lfMockSend').disabled=false;lfMockError(e)}}
 async function lfMockTeacher(root){
  const uid=state.session.uid;
  root.innerHTML='<div class="card"><h2>Mock tekshiruvi</h2><p>Yakunlangan urinishlar, xatolar, Writing va Speaking bahosi, individual uy vazifasi.</p><div style="display:flex;gap:10px"><button type="button" class="btn-secondary" onclick="lfMockTeacher(el(\'wsSectionBody\'))">Yangilash</button><select id="lfMockFilter" class="input-control" onchange="lfMockTeacherList()"><option value="pending">Tekshirilmagan</option><option value="all">Barchasi</option><option value="done">Tekshirilgan</option></select></div><div id="lfMockStatus" role="status"></div><div id="lfMockTeacherList"></div><div id="lfMockTeacherDetail"></div></div>';
@@ -3511,9 +3540,9 @@ function lfAcUser(){
 function lfAcStatus(msg){let node=el('lfAcStatus');if(node)node.textContent=msg}
 function lfAcBtn(label,act,klass='btn-primary'){return '<button type="button" class="'+klass+'" onclick="'+act+'">'+esc(label)+'</button>'}
 function lfAcSpeak(text,lang=state.program){const syn=window.speechSynthesis;const v=syn?.getVoices().find(v=>v.lang.toLowerCase().startsWith(lang));if(!v){lfAcStatus(lfAc('Bu tilda qurilma ovozi mavjud emas.|No voice for this language on this device.|Нет голоса для этого языка на устройстве.|设备没有对应语言语音。'));return false;}const u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;u.rate=.9;syn.cancel();syn.speak(u);return true;}
-function lfAcLevel(pg){return lfAcUser().level[state.program+':'+pg]||'A1'}
-function lfAcSetLevel(pg,val){lfAcUser().level[state.program+':'+pg]=val;lfAcQuiz=null;renderSection()}
-function lfAcLevelSelect(pg){return '<label>'+esc(lfAc('Daraja|Level|Уровень|等级'))+' <select class="input-control" onchange="lfAcSetLevel(\''+pg+'\',this.value)">'+LF_AC_LEVELS.map(x=>'<option '+(x===lfAcLevel(pg)?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'}
+function lfAcLevel(pg){const l=lfAcUser().level[state.program+':'+pg]||'A1';return lfDemoLevel(l)?l:'A1'}
+function lfAcSetLevel(pg,val){if(!lfDemoLevel(val)){lfDemoLock(el('wsSectionBody'),'standart');return;}lfAcUser().level[state.program+':'+pg]=val;lfAcQuiz=null;renderSection()}
+function lfAcLevelSelect(pg){return '<label>'+esc(lfAc('Daraja|Level|Уровень|等级'))+' <select class="input-control" onchange="lfAcSetLevel(\''+pg+'\',this.value)">'+LF_AC_LEVELS.filter(lfDemoLevel).map(x=>'<option '+(x===lfAcLevel(pg)?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'}
 function lfAcBooks(pg){return LF_PRO_BOOKS.filter(x=>x.level===lfAcLevel(pg))}
 function lfAcContext(pg,extra=''){const i=lfProIdx(),books=lfAcBooks(pg);return books.map(b=>b.title[i]+'\n'+b.goal[i]+'\n'+b.grammar[i]+'\n'+b.terms.map(t=>t[i]).join(', ')).join('\n')+'\n'+extra;}
 function lfAcThread(pg){const s=lfAcUser(),key=state.program+':'+pg+':'+lfAcLevel(pg);return s.threads[key]||=( {messages:[],draft:'',sources:false,book:0} );}
@@ -3539,11 +3568,12 @@ function lfAcReadReply(){const m=lfAcThread(state.page).messages.filter(x=>x.rol
 function lfAcMic(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){lfAcStatus(lfAc('Brauzer ovozni matnga aylantirmaydi.|Speech recognition is not supported.|Распознавание речи не поддерживается.|不支持语音识别。'));return}if(!confirm(lfAc('Ovoz brauzerning ovoz tanish xizmatiga yuborilishi mumkin. Davom etasizmi?|Audio may be sent to the browser speech recognition service. Continue?|Звук может быть отправлен службе распознавания речи браузера. Продолжить?|语音可能发送至浏览器识别服务。继续吗？')))return;
  const uid=state.session.uid,pg=state.page,program=state.program;try{lfAcRecognition?.abort();const r=new R();lfAcRecognition=r;r.lang=({uz:'uz-UZ',en:'en-US',ru:'ru-RU',zh:'zh-CN'})[program];r.onresult=e=>{if(state.session?.uid===uid&&state.page===pg&&state.program===program&&el('lfAcInput')){const a=e.results[0][0].transcript;el('lfAcInput').value=a;lfAcThread(pg).draft=a;lfAcStatus(lfAc('Transkript tayyor.|Transcript ready.|Текст готов.|转写完成。'))}};r.onerror=()=>lfAcStatus(lfAc('Ovoz xizmati ishlamadi.|Speech recognition failed.|Распознавание не удалось.|语音识别失败。'));r.start();lfAcStatus(lfAc('Gapiring…|Speak…|Говорите…|请说话…'));}catch{lfAcStatus('Microphone unavailable')}}
 async function lfAcSend(pg){
+ if(LF_DEMO_REQUIRE[pg]&&!lfDemoCan(LF_DEMO_REQUIRE[pg]))return;
  const s=lfAcUser(),t=lfAcThread(pg),msg=el('lfAcInput')?.value.trim();if(s.busy||!msg)return;
  if(!lfAIRequireConsent())return;
  const uid=s.uid,program=state.program,level=lfAcLevel(pg),history=t.messages.slice(-8),books=lfAcBooks(pg),book=books[t.book%books.length],i=lfProIdx();
  let context=lfAcContext(pg,(pg==='writing'?book.task[i]:pg==='simulator'||pg==='speaking'?book.dialog[i]:''));
- if(pg==='chat'&&t.sources){lfAcStatus(lfAc('Manbalarni izlamoqda…|Searching sources…|Поиск источников…|检索资料…'));await new Promise(r=>setTimeout(r,30));try{context+='\nLegal library (snapshot, not current verification):\n'+lfLegalSearch(msg,program,'all').slice(0,3).map(a=>a.book+' — '+a.num+' '+a.title+'\n'+String(a.body).slice(0,1000)).join('\n')}catch{}}
+ if(pg==='chat'&&t.sources&&lfDemoCan('pro')){lfAcStatus(lfAc('Manbalarni izlamoqda…|Searching sources…|Поиск источников…|检索资料…'));await new Promise(r=>setTimeout(r,30));try{context+='\nLegal library (snapshot, not current verification):\n'+lfLegalSearch(msg,program,'all').slice(0,3).map(a=>a.book+' — '+a.num+' '+a.title+'\n'+String(a.body).slice(0,1000)).join('\n')}catch{}}
  if(state.session?.uid!==uid||state.page!==pg||state.program!==program)return;s.busy=true;const btn=el('lfAcSend');if(btn)btn.disabled=true;lfAcStatus(lfAc('AI javob tayyorlamoqda…|AI is preparing a response…|ИИ готовит ответ…|AI正在生成回复…'));
  try{
   const res=await db.functions.invoke('lf-tutor',{body:{mode:pg,lang:program,level,message:msg,context,history,adult:true,consent:true}});
@@ -3613,8 +3643,9 @@ async function lfAcProgress(root){const uid=state.session.uid,program=state.prog
 function lfAcademyRender(pg,root){if(pg==='chat'){lfTutorUI(root);return true}if(['writing','speaking','simulator'].includes(pg)){lfAcAIRender(pg,root);return true}if(['reading','listening','grammar'].includes(pg)){lfAcQuizRender(pg,root);return true}if(pg==='vocab'){lfAcVocabRender(root);return true}if(pg==='progress'){lfAcProgress(root);return true}if(pg==='achievements'){lfAcAchievements(root);return true}if(pg==='intellect'){lfAcMedia(root);return true}if(pg==='chinese'){lfAcHsk(root);return true}return false;}
 let lfAcMediaIndex=0,lfAcMediaStep=0,lfAcHskIndex=0,lfAcHskReveal=false;
 function lfAcMedia(root){
+ if(!lfDemoLevel(LF_PRO_BOOKS[lfAcMediaIndex%LF_PRO_BOOKS.length].level)){lfAcMediaIndex=0;lfAcMediaStep=0;}
  const i=lfProIdx(),b=LF_PRO_BOOKS[lfAcMediaIndex%LF_PRO_BOOKS.length],slides=[b.reading[i],b.dialog[i],b.grammar[i],b.task[i]];
- root.innerHTML='<div class="card form-stack"><h2>'+esc(lfAc('Interaktiv darslar va video|Interactive lessons & videos|Интерактивные уроки и видео|互动课程与视频'))+'</h2><label>'+esc(lfAc('Dars tanlang|Select lesson|Выберите урок|选择课程'))+'<select class="input-control" onchange="lfAcMediaIndex=Number(this.value);lfAcMediaStep=0;renderSection()">'+LF_PRO_BOOKS.map((x,j)=>'<option value="'+j+'" '+(j===lfAcMediaIndex?'selected':'')+'>'+esc(x.level+' · '+x.title[i])+'</option>').join('')+'</select></label><div class="card-elev" style="padding:18px;min-height:200px"><h3>'+esc(b.title[i])+' · '+(lfAcMediaStep+1)+'/4</h3><p style="white-space:pre-wrap;line-height:1.7">'+esc(slides[lfAcMediaStep])+'</p>'+lfAcBtn('🔊 '+lfAc('Tinglash|Listen|Прослушать|播放'),'lfAcMediaSpeak()','btn-secondary')+'</div><div style="display:flex;gap:8px">'+lfAcBtn(lfAc('Oldingi|Previous|Назад|上一步'),'lfAcMediaStep=Math.max(0,lfAcMediaStep-1);renderSection()','btn-secondary')+lfAcBtn(lfAc('Keyingi|Next|Далее|下一步'),'lfAcMediaStep=Math.min(3,lfAcMediaStep+1);renderSection()')+lfAcBtn(lfAc('Mashqni boshlash|Start practice|Начать упражнение|开始练习'),'lfAcMediaPractice()')+'</div><h3>'+esc(lfAc('Avvalgi videodarslar|Existing video lessons|Предыдущие видеоуроки|原有视频课程'))+'</h3>'+VIDEO_LESSONS.map(v=>'<div class="card-elev"><a class="btn-secondary" href="'+esc(v.url)+'" target="_blank" rel="noopener noreferrer">'+esc(v.title)+'</a></div>').join('')+'<p style="font-size:12px">'+esc(lfAc('Videolar mavjud tashqi OneDrive manbasida ochiladi; interaktiv darslar platforma ichida.|Existing videos open at their OneDrive source; interactive lessons stay inside LingoFaro.|Видео открывается в OneDrive; интерактивные уроки внутри платформы.|原有视频在OneDrive打开，互动课程在平台内。'))+'</p><div id="lfAcStatus" role="status"></div></div>';
+ root.innerHTML='<div class="card form-stack"><h2>'+esc(lfAc('Interaktiv darslar va video|Interactive lessons & videos|Интерактивные уроки и видео|互动课程与视频'))+'</h2><label>'+esc(lfAc('Dars tanlang|Select lesson|Выберите урок|选择课程'))+'<select class="input-control" onchange="lfAcMediaIndex=Number(this.value);lfAcMediaStep=0;renderSection()">'+LF_PRO_BOOKS.map((x,j)=>lfDemoLevel(x.level)?'<option value="'+j+'" '+(j===lfAcMediaIndex?'selected':'')+'>'+esc(x.level+' · '+x.title[i])+'</option>':'').join('')+'</select></label><div class="card-elev" style="padding:18px;min-height:200px"><h3>'+esc(b.title[i])+' · '+(lfAcMediaStep+1)+'/4</h3><p style="white-space:pre-wrap;line-height:1.7">'+esc(slides[lfAcMediaStep])+'</p>'+lfAcBtn('🔊 '+lfAc('Tinglash|Listen|Прослушать|播放'),'lfAcMediaSpeak()','btn-secondary')+'</div><div style="display:flex;gap:8px">'+lfAcBtn(lfAc('Oldingi|Previous|Назад|上一步'),'lfAcMediaStep=Math.max(0,lfAcMediaStep-1);renderSection()','btn-secondary')+lfAcBtn(lfAc('Keyingi|Next|Далее|下一步'),'lfAcMediaStep=Math.min(3,lfAcMediaStep+1);renderSection()')+lfAcBtn(lfAc('Mashqni boshlash|Start practice|Начать упражнение|开始练习'),'lfAcMediaPractice()')+'</div><h3>'+esc(lfAc('Avvalgi videodarslar|Existing video lessons|Предыдущие видеоуроки|原有视频课程'))+'</h3>'+VIDEO_LESSONS.map(v=>'<div class="card-elev"><a class="btn-secondary" href="'+esc(v.url)+'" target="_blank" rel="noopener noreferrer">'+esc(v.title)+'</a></div>').join('')+'<p style="font-size:12px">'+esc(lfAc('Videolar mavjud tashqi OneDrive manbasida ochiladi; interaktiv darslar platforma ichida.|Existing videos open at their OneDrive source; interactive lessons stay inside LingoFaro.|Видео открывается в OneDrive; интерактивные уроки внутри платформы.|原有视频在OneDrive打开，互动课程在平台内。'))+'</p><div id="lfAcStatus" role="status"></div></div>';
 }
 function lfAcMediaSpeak(){const i=lfProIdx(),b=LF_PRO_BOOKS[lfAcMediaIndex];lfAcSpeak([b.reading[i],b.dialog[i],b.grammar[i],b.task[i]][lfAcMediaStep])}
 function lfAcMediaPractice(){const b=LF_PRO_BOOKS[lfAcMediaIndex];lfAcUser().level[state.program+':reading']=b.level;lfAcQuiz=lfAcMakeQuiz('reading',LF_PRO_BOOKS.filter(x=>x.level===b.level).indexOf(b));navigateTo('reading')}
@@ -3662,7 +3693,7 @@ function lfTutorFormat(value){
 }
 function lfTutorUI(root){
  const s=lfAcUser(),t=lfAcThread('chat'),busy=s.busy;
- root.innerHTML='<style>'+LF_TUTOR_CSS+'</style><section class="lf-tutor-shell"><header class="lf-tutor-head"><div class="lf-tutor-brand"><div class="lf-tutor-mark" aria-hidden="true">✦</div><div><h2>LingoFaro AI Tutor</h2><p>'+esc(lfAc('Ta’lim va kasbiy bilimlar|Education & professional learning|Образование и профессия|教育与职业学习'))+'</p></div></div><div class="lf-tutor-actions"><select aria-label="'+esc(lfAc('Daraja|Level|Уровень|等级'))+'" class="input-control" onchange="lfTutorChangeLevel(this.value)">'+LF_AC_LEVELS.map(l=>'<option value="'+l+'" '+(l===lfAcLevel('chat')?'selected':'')+'>'+l+'</option>').join('')+'</select><button type="button" class="lf-tutor-plain" onclick="lfTutorNew()" '+(busy?'disabled':'')+'>＋ '+esc(lfAc('Yangi suhbat|New conversation|Новый диалог|新对话'))+'</button></div></header><div id="lfTutorScroll" class="lf-tutor-scroll" role="log" aria-live="polite"><div id="lfAcChat" class="lf-tutor-thread"></div></div><div class="lf-tutor-bottom"><div class="lf-tutor-composer-wrap">'+lfAIConsentUI()+'<div id="lfAcStatus" class="lf-tutor-status" role="status"></div><div class="lf-tutor-composer"><textarea id="lfAcInput" rows="2" maxlength="5000" aria-label="'+esc(lfAc('Savol|Question|Вопрос|问题'))+'" placeholder="'+esc(lfAc('Ta’limga oid savolingizni yozing…|Ask any educational question…|Задайте учебный вопрос…|输入学习问题…'))+'" oninput="lfTutorDraft(this)" onkeydown="lfTutorKey(event)">'+esc(t.draft||'')+'</textarea><div class="lf-tutor-compose-actions"><div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap"><button type="button" class="lf-tutor-plain" onclick="lfAcMic()" title="'+esc(lfAc('Ovozdan matnga|Voice to text|Голос в текст|语音转文字'))+'">🎙</button><label class="lf-tutor-source"><input type="checkbox" '+(t.sources?'checked':'')+' onchange="lfAcThread(\'chat\').sources=this.checked"> '+esc(lfAc('Huquqiy manbalar|Legal sources|Правовые источники|法律资料'))+'</label></div><button id="lfAcSend" class="lf-tutor-send" type="button" onclick="lfTutorSend()" '+(busy?'disabled':'')+'>'+esc(lfAc('Yuborish|Send|Отправить|发送'))+' <span aria-hidden="true">➤</span></button></div></div><p class="lf-tutor-foot">'+esc(lfAc('Faqat ta’lim · Boshqa mavzu: ERROR · AI xato qilishi mumkin|Education only · Other topics: ERROR · AI can make mistakes|Только обучение · Другие темы: ERROR · ИИ может ошибаться|仅限学习 · 其他主题：ERROR · AI可能出错'))+'</p></div></div></section>';
+ root.innerHTML='<style>'+LF_TUTOR_CSS+'</style><section class="lf-tutor-shell"><header class="lf-tutor-head"><div class="lf-tutor-brand"><div class="lf-tutor-mark" aria-hidden="true">✦</div><div><h2>LingoFaro AI Tutor</h2><p>'+esc(lfAc('Ta’lim va kasbiy bilimlar|Education & professional learning|Образование и профессия|教育与职业学习'))+'</p></div></div><div class="lf-tutor-actions"><select aria-label="'+esc(lfAc('Daraja|Level|Уровень|等级'))+'" class="input-control" onchange="lfTutorChangeLevel(this.value)">'+LF_AC_LEVELS.map(l=>'<option value="'+l+'" '+(l===lfAcLevel('chat')?'selected':'')+'>'+l+'</option>').join('')+'</select><button type="button" class="lf-tutor-plain" onclick="lfTutorNew()" '+(busy?'disabled':'')+'>＋ '+esc(lfAc('Yangi suhbat|New conversation|Новый диалог|新对话'))+'</button></div></header><div id="lfTutorScroll" class="lf-tutor-scroll" role="log" aria-live="polite"><div id="lfAcChat" class="lf-tutor-thread"></div></div><div class="lf-tutor-bottom"><div class="lf-tutor-composer-wrap">'+lfAIConsentUI()+'<div id="lfAcStatus" class="lf-tutor-status" role="status"></div><div class="lf-tutor-composer"><textarea id="lfAcInput" rows="2" maxlength="5000" aria-label="'+esc(lfAc('Savol|Question|Вопрос|问题'))+'" placeholder="'+esc(lfAc('Ta’limga oid savolingizni yozing…|Ask any educational question…|Задайте учебный вопрос…|输入学习问题…'))+'" oninput="lfTutorDraft(this)" onkeydown="lfTutorKey(event)">'+esc(t.draft||'')+'</textarea><div class="lf-tutor-compose-actions"><div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap"><button type="button" class="lf-tutor-plain" onclick="lfAcMic()" title="'+esc(lfAc('Ovozdan matnga|Voice to text|Голос в текст|语音转文字'))+'">🎙</button><label class="lf-tutor-source"><input type="checkbox" '+(lfDemoCan('pro')?(t.sources?'checked':''):'disabled')+' onchange="lfAcThread(\'chat\').sources=this.checked"> '+esc(lfAc('Huquqiy manbalar|Legal sources|Правовые источники|法律资料'))+'</label></div><button id="lfAcSend" class="lf-tutor-send" type="button" onclick="lfTutorSend()" '+(busy?'disabled':'')+'>'+esc(lfAc('Yuborish|Send|Отправить|发送'))+' <span aria-hidden="true">➤</span></button></div></div><p class="lf-tutor-foot">'+esc(lfAc('Faqat ta’lim · Boshqa mavzu: ERROR · AI xato qilishi mumkin|Education only · Other topics: ERROR · AI can make mistakes|Только обучение · Другие темы: ERROR · ИИ может ошибаться|仅限学习 · 其他主题：ERROR · AI可能出错'))+'</p></div></div></section>';
  lfTutorMessages();lfTutorResize(el('lfAcInput'));
 }
 function lfTutorChangeLevel(level){if(lfAcUser().busy){renderSection();return}lfAcSetLevel('chat',level)}
@@ -3678,9 +3709,10 @@ function lfTutorMessages(){let box=el('lfAcChat');if(!box||!el('lfTutorScroll'))
 async function lfTutorCopy(i){const msg=lfAcThread('chat').messages[i];if(!msg)return;try{await navigator.clipboard.writeText(msg.text);showToast(lfAc('Nusxalandi|Copied|Скопировано|已复制'))}catch{lfAcStatus(lfAc('Nusxalab bo‘lmadi.|Could not copy.|Не удалось скопировать.|无法复制。'))}}
 function lfTutorRead(i){const m=lfAcThread('chat').messages[i];if(m)lfAcSpeak(m.text)}
 async function lfTutorSend(){
+ if(!lfDemoCan('standart'))return;
  const s=lfAcUser(),t=lfAcThread('chat'),input=el('lfAcInput'),msg=input?.value.trim();if(s.busy||!msg)return;
  if(!lfAIRequireConsent())return;
- const uid=s.uid,program=state.program,level=lfAcLevel('chat'),sources=t.sources,history=t.messages.filter((m,j,a)=>m.text!=='ERROR'&&!(m.role==='user'&&a[j+1]?.text==='ERROR')).slice(-8).map(m=>({role:m.role,text:m.text})),userTurn={role:'user',text:msg};
+ const uid=s.uid,program=state.program,level=lfAcLevel('chat'),sources=t.sources&&lfDemoCan('pro'),history=t.messages.filter((m,j,a)=>m.text!=='ERROR'&&!(m.role==='user'&&a[j+1]?.text==='ERROR')).slice(-8).map(m=>({role:m.role,text:m.text})),userTurn={role:'user',text:msg};
  const still=()=>state.session?.uid===uid&&state.page==='chat'&&state.program===program&&lfAcLevel('chat')===level&&!!el('lfTutorScroll');
  s.busy=true;t.pending=true;t.messages.push(userTurn);t.draft='';input.value='';lfTutorResize(input);el('lfAcSend').disabled=true;lfAcStatus('');lfTutorMessages();
  try{
