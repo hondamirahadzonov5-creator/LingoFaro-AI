@@ -2720,8 +2720,8 @@ async function restore(){
       home: "workspace", assignments: "workspace", plans: "workspace", roadmap: "workspace", courses: "workspace", intellect: "workspace",
       innovative: "labs", chinese: "labs", speaking: "labs", listening: "labs", reading: "labs", writing: "labs",
       grammar: "labs", vocab: "labs", chat: "labs", simulator: "labs",
-      placement: "perf", progress: "perf", achievements: "perf", versions: "perf",
-      tea_dashboard: "teacher", tea_tasks: "teacher", tea_students: "teacher"
+      mock: "perf", progress: "perf", achievements: "perf", versions: "perf",
+      tea_dashboard: "teacher", tea_tasks: "teacher", tea_students: "teacher", tea_mock: "teacher"
     };
     function toggleNavGroup(groupKey) {
       if (!state.navOpenGroups) {
@@ -2732,7 +2732,7 @@ async function restore(){
       renderSidebarNavigation();
     }
     function navigateTo(pageKey) {
-      state.page = (pageKey === "legal_library" ? "courses" : pageKey) || (state.session?.role === "teacher" ? "tea_dashboard" : "home");
+      state.page = (pageKey === "legal_library" ? "courses" : pageKey === "placement" ? "mock" : pageKey) || (state.session?.role === "teacher" ? "tea_dashboard" : "home");
       const grp = PAGE_GROUP_MAP[state.page];
       if (grp && state.navOpenGroups) {
         state.navOpenGroups[grp] = true;
@@ -2776,6 +2776,7 @@ if(state.session?.role==='student'){
             <button type="button" class="nav-item ${state.page === "tea_dashboard" ? "active" : ""}" data-page="tea_dashboard" onclick="navigateTo('tea_dashboard')"><span>📊</span><span data-nav="tea_dashboard">${esc(tr("nav_tea_dashboard"))}</span></button>
             <button type="button" class="nav-item ${state.page === "tea_tasks" ? "active" : ""}" data-page="tea_tasks" onclick="navigateTo('tea_tasks')"><span>📝</span><span data-nav="tea_tasks">${esc(tr("nav_tea_tasks"))}</span></button>
             <button type="button" class="nav-item ${state.page === "tea_students" ? "active" : ""}" data-page="tea_students" onclick="navigateTo('tea_students')"><span>👥</span><span data-nav="tea_students">${esc(tr("nav_tea_students"))}</span></button>
+            <button type="button" class="nav-item ${state.page === "tea_mock" ? "active" : ""}" data-page="tea_mock" onclick="navigateTo('tea_mock')"><span>🧪</span><span>Mock tekshiruvi</span></button>
             <button type="button" class="nav-item" onclick="location.href='cert.html'"><span>🏅</span><span>Sertifikatlar</span></button>
             <button type="button" class="nav-item ${state.page === "versions" ? "active" : ""}" data-page="versions" onclick="navigateTo('versions')"><span>🔀</span><span data-nav="versions">${esc(tr("nav_versions"))}</span></button>
           </nav>
@@ -2821,7 +2822,7 @@ if(state.session?.role==='student'){
             <span class="group-arrow">▼</span>
           </button>
           <nav class="nav-list ${perfOpen ? "" : "is-collapsed"}">
-            <button type="button" class="nav-item ${state.page === "placement" ? "active" : ""}" data-page="placement" onclick="navigateTo('placement')"><span>🎯</span><span data-nav="placement">${esc(tr("nav_placement"))}</span></button>
+            <button type="button" class="nav-item ${state.page === "mock" ? "active" : ""}" data-page="mock" onclick="navigateTo('mock')"><span>🎯</span><span>${esc(lfMockName())}</span></button>
             <button type="button" class="nav-item ${state.page === "progress" ? "active" : ""}" data-page="progress" onclick="navigateTo('progress')"><span>📈</span><span data-nav="progress">${esc(tr("nav_progress"))}</span></button>
             <button type="button" class="nav-item ${state.page === "achievements" ? "active" : ""}" data-page="achievements" onclick="navigateTo('achievements')"><span>🏆</span><span data-nav="achievements">${esc(tr("nav_achievements"))}</span></button>
             <button type="button" class="nav-item" onclick="location.href='cert.html'"><span>🏅</span><span>Mening sertifikatlarim</span></button>
@@ -2979,11 +2980,14 @@ valEl.textContent = formatGrade(stu?.grade)+" • "+state.xp+" XP";
       const container = document.getElementById("wsSectionBody");
       if (!container || !state.session) return;
       if (state.page === "legal_library") { state.page = "courses"; persistState(); }
+      if (state.page === "placement") state.page = "mock";
       renderWorkspaceChrome();
       const pg = state.page;
       const pInfo = PROG_INFO[state.program] || PROG_INFO.en;
       const curPlan = PLANS[state.plan] || PLANS.free;
       const isTeacher = state.session.role === "teacher";
+      if (pg === "mock" && !isTeacher) {lfMockRender(container);return;}
+      if (pg === "tea_mock" && isTeacher) {lfMockTeacher(container);return;}
       // O'qituvchi bo'limlari
       if (isTeacher) {
         if (pg === "tea_dashboard" || pg === "tea_tasks") {
@@ -3134,7 +3138,7 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
                 </div>
               </div>
         `;
-        return;
+        lfMockTasks(container);return;
       }
       if (pg === "plans" || pg === "versions") {
         container.innerHTML = `
@@ -3236,7 +3240,7 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
     }
     function labAnswer(pg, correct) {labRecord(pg,correct?100:0); document.getElementById('labFeedback').textContent=correct?'✓ To‘g‘ri!':'Qayta urinib ko‘ring.';}
     function labRender(pg,c) {
-      if(!['reading','listening','writing','grammar','vocab','chat','speaking','simulator','placement','progress','achievements'].includes(pg))return false;
+      if(!['reading','listening','writing','grammar','vocab','chat','speaking','simulator','progress','achievements'].includes(pg))return false;
       const d=LAB_DATA[state.program]||LAB_DATA.en;
       const btn=(label,action)=>`<button class="btn-primary" onclick="${action}">${esc(label)}</button>`;
       const quiz=(q,opts)=>`<h3>${esc(q)}</h3><div class="form-stack">${opts.map((v,i)=>btn(v,`labAnswer('${pg}',${i===0})`)).join('')}</div>`;
@@ -3378,6 +3382,119 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
       `;
       container.appendChild(modSection);
     };
+/* LingoFaro Professional Mock: original practice, no official certification. */
+const LF_MOCK_LEVELS=['A1','A1','A2','A2','B1','B1','B1','B2','B2','B2','C1','C1'];
+const LF_MOCK_BOOKS=[0,1,2,3,4,5,-1,6,7,-1,8,9];
+const LF_MOCK_KEY=[2,1,0,2,1];
+const LF_MOCK_CASES=[
+[["Navbatchi|Duty officer|Дежурный|值班员","Akademiya|Academy|Академия|学院","Yo‘qolgan kalit|Lost key|Потерянный ключ|丢失的钥匙","Ma’lumot yozish|Record details|Записать сведения|记录信息","Egasi keldi|Owner arrived|Владелец пришёл|失主来了"]],
+[["Sayyoh|Tourist|Турист|游客","Vokzal|Station|Вокзал|车站","Yo‘l topolmayapti|Cannot find the way|Не находит дорогу|找不到路","Xaritani ko‘rsatish|Show a map|Показать карту|展示地图","Muzeyga bordi|Reached the museum|Добрался до музея|到达博物馆"]],
+[["Yo‘lovchi|Passenger|Пассажир|乘客","Avtobus|Bus|Автобус|公交车","Sumka yo‘qolgan|Missing bag|Пропала сумка|包不见了","Aloqa raqamini yozish|Record a contact number|Записать контактный номер|记录联系电话","Haydovchidan javob kutilmoqda|Awaiting the driver's reply|Ожидается ответ водителя|等待司机回复"]],
+[["Guvoh|Witness|Свидетель|目击者","Chorraha|Intersection|Перекрёсток|十字路口","Yo‘l hodisasi|Road incident|Дорожное происшествие|道路交通事件","Kuzatuvni qayd etish|Record observations|Записать наблюдения|记录观察结果","Ma’lumot hali tekshirilmagan|Details still unverified|Сведения ещё не проверены|信息尚未核实"]],
+[["Suhbat oluvchi|Interviewer|Интервьюер|询问人员","Do‘kon|Shop|Магазин|商店","Buyum yetishmayapti|Missing item|Пропал предмет|物品缺失","Ochiq savol berish|Ask open questions|Задать открытые вопросы|提出开放式问题","Guvohning xotirasi noaniq|Witness memory is uncertain|Память свидетеля неточна|证人记忆不确定"]],
+[["Hisobot muallifi|Report writer|Автор отчёта|报告撰写人","Xizmat bo‘limi|Service office|Служебный отдел|业务部门","Ikki xil bayonot|Conflicting accounts|Противоречивые показания|相互矛盾的陈述","Faktni taxmindan ajratish|Distinguish facts from assumptions|Отделить факты от предположений|区分事实与推测","Qo‘shimcha aniqlik zarur|Further clarification needed|Нужно уточнение|需要进一步澄清"]],
+[["Raqamli xavfsizlik xodimi|Digital safety officer|Специалист по цифровой безопасности|数字安全员","O‘quv markazi|Training centre|Учебный центр|培训中心","Soxta ovozli xabar|Fake voice message|Поддельное голосовое сообщение|伪造语音消息","Mustaqil kanal orqali tekshirish|Verify via an independent channel|Проверить по независимому каналу|通过独立渠道核实","Xabar manbasi noma’lum|Source remains unknown|Источник неизвестен|来源仍未知"]],
+[["IT mutaxassisi|IT specialist|ИТ-специалист|信息技术专家","Tashkilot|Organisation|Организация|机构","Shubhali QR havola|Suspicious QR link|Подозрительная QR-ссылка|可疑二维码链接","Havolani ochmay tasdiqlash|Verify without opening the link|Проверить, не открывая ссылку|不打开链接进行核实","Hodisa tekshiruvga yuborildi|Incident referred for review|Случай направлен на проверку|事件已提交审查"]],
+[["Murojaatni ko‘ruvchi xodim|Complaint handler|Специалист по жалобам|投诉处理人员","Qabulxona|Reception office|Приёмная|接待处","Muomala yuzasidan shikoyat|Complaint about treatment|Жалоба на обращение|关于服务态度的投诉","Xolis tinglash va qayd etish|Listen impartially and document|Беспристрастно выслушать и записать|公正倾听并记录","Shikoyat hali ko‘rib chiqilmoqda|Complaint remains under review|Жалоба ещё рассматривается|投诉仍在审查中"]],
+[["Ma’lumotlar himoyasi mutaxassisi|Data protection specialist|Специалист по защите данных|数据保护专家","Onlayn xizmat|Online service|Онлайн-сервис|在线服务","AI yaratgan shubhali tasvir|Suspicious AI-generated image|Подозрительное изображение, созданное ИИ|可疑的人工智能生成图像","Asl manba va kontekstni tekshirish|Check original source and context|Проверить первоисточник и контекст|核实原始来源和语境","Haqiqiyligi tasdiqlanmagan|Authenticity not established|Подлинность не установлена|真实性尚未确认"]],
+[["Huquqiy tahlilchi|Legal analyst|Правовой аналитик|法律分析员","Tashkilot arxivi|Organisation archive|Архив организации|机构档案馆","Bir-biriga mos kelmagan yozuvlar|Inconsistent records|Несогласованные записи|不一致的记录","Muqobil izohlarni baholash|Assess alternative explanations|Оценить альтернативные объяснения|评估其他可能解释","Xulosa shartli|Conclusion is conditional|Вывод условный|结论是有条件的"]],
+[["Uchrashuv raisi|Meeting chair|Председатель встречи|会议主席","Xalqaro seminar|International seminar|Международный семинар|国际研讨会","Ma’lumot almashish taklifi|Information exchange proposal|Предложение об обмене данными|信息交换提案","Huquqiy va amaliy cheklovlarni ajratish|Separate legal and practical constraints|Разграничить правовые и практические ограничения|区分法律与实践限制","Vakolat hali tasdiqlanmagan|Authority not yet confirmed|Полномочия ещё не подтверждены|权限尚未确认"]]
+].map(x=>x[0].map(v=>v.split('|')));
+const lfMX=(s,i=lfProIdx())=>s.split('|')[i];
+const lfMockName=(teacher=false)=>lfMX(teacher?'Mock tekshiruvi|Mock review|Проверка экзаменов|模拟考试批阅':'Professional Mock|Professional Mock|Профессиональный экзамен|职业模拟考试');
+const LF_MOCK_LABELS=['Mas’ul shaxs|Person responsible|Ответственное лицо|负责人','Joy|Location|Место|地点','Holat|Issue|Ситуация|情况','Amal|Action|Действие|行动','Natija yoki holat|Outcome or status|Результат или статус|结果或状态'];
+const LF_MOCK_SPECIAL={
+6:['Soxta ovozli xabar: manbani tasdiqlash|Fake voice messages: verifying the source|Поддельное голосовое сообщение: проверка источника|伪造语音消息：来源核实','Xayoliy ovozli xabarni tekshirish bo‘yicha xolis hisobot yozing; ma’lum va noma’lum faktlarni ajrating.|Write a neutral report about verifying a fictional voice message; distinguish known from unknown facts.|Напишите нейтральный отчёт о проверке вымышленного голосового сообщения; отделите известное от неизвестного.|写一份核实虚构语音消息的中立报告，区分已知与未知事实。'],
+9:['AI tasviri va ishonchlilik|AI images and reliability|Изображения ИИ и достоверность|人工智能图像与可信度','Xayoliy AI tasvirini baholash bo‘yicha dalil, kontekst, noaniqlik va maxfiylikni muhokama qiling.|Discuss evidence, context, uncertainty and privacy in assessing a fictional AI-generated image.|Обсудите доказательства, контекст, неопределённость и конфиденциальность при оценке вымышленного изображения ИИ.|讨论评估虚构人工智能生成图像时的证据、语境、不确定性和隐私。']
+};
+function lfMockContent(n,program){
+ const i={uz:0,en:1,ru:2,zh:3}[program], k=n-1,b=LF_PRO_BOOKS[LF_MOCK_BOOKS[k]], facts=LF_MOCK_CASES[k];
+ const ask=(q,c,w1,w2,j)=>{let opts=[];let p=LF_MOCK_KEY[j];opts[p]=c;opts[(p+1)%3]=w1;opts[(p+2)%3]=w2;return {q,opts,key:p}};
+ const factQ=(f,j)=>ask(lfMX(LF_MOCK_LABELS[j],i),f[i],LF_MOCK_CASES[(k+1)%12][j][i],LF_MOCK_CASES[(k+5)%12][j][i],j);
+ const caseText=(arr)=>arr.map((f,j)=>lfMX(LF_MOCK_LABELS[j],i)+': '+f[i]+'.').join(' ');
+ const specialRead={
+ 6:['Kutubxona xodimi|Library employee|Сотрудник библиотеки|图书馆工作人员','Kutubxona|Library|Библиотека|图书馆','Shubhali telefon qo‘ng‘irog‘i|Suspicious phone call|Подозрительный телефонный звонок|可疑电话','Mas’ul bo‘limga xabar berish|Notify the responsible department|Сообщить ответственному отделу|通知负责部门','Qo‘ng‘iroq manbasi tekshirilmoqda|Call source under review|Источник звонка проверяется|来电来源正在核实'],
+ 9:['Media tahlilchisi|Media analyst|Медиааналитик|媒体分析员','Matbuot markazi|Press centre|Пресс-центр|新闻中心','Montaj qilingan video|Edited video|Смонтированное видео|剪辑视频','Asl yozuvni so‘rash|Request the original recording|Запросить оригинал записи|索取原始录像','Kontekst noaniq|Context remains uncertain|Контекст неясен|语境仍不明确']
+ };const rf=b?facts:specialRead[k].map(v=>v.split('|'));
+ let read=b?b.reading[i]:caseText(rf);
+ let rq=b?b.questions.map((q,j)=>ask(q.q[i],...q.options.map(x=>x[i]),j)):rf.map(factQ);
+ if(b)for(let j=0;j<3;j++){let t=j*2,other=i===0?1:0;rq.push(ask(lfMX('Termin tarjimasini tanlang: |Choose the term: |Выберите перевод термина: |选择术语译文：',i)+b.terms[t][other],b.terms[t][i],b.terms[(t+1)%6][i],b.terms[(t+3)%6][i],j+2))}
+ // Special reading cases have their own listening case (next case) to avoid showing the audio transcript.
+ const a=facts;
+ const lq=a.map((f,j)=>ask(lfMX(LF_MOCK_LABELS[j],i),f[i],LF_MOCK_CASES[(k+3)%12][j][i],LF_MOCK_CASES[(k+6)%12][j][i],j));
+ const title=b?b.title[i]:lfMX(LF_MOCK_SPECIAL[k][0],i),writing=b?b.task[i]:lfMX(LF_MOCK_SPECIAL[k][1],i);
+ const speaking=lfMX('Berilgan holatni og‘zaki tushuntiring. Muammo, harakat va yakuniy holatni ayting; taxminni fakt sifatida ko‘rsatmang.|Explain the situation orally. Describe the issue, action and outcome; do not present assumptions as facts.|Устно объясните ситуацию: проблема, действие, результат. Не выдавайте предположения за факты.|口头说明情况、问题、行动和结果，不要把推测当作事实。',i)+' '+facts[2][i];
+ return {title,read,rq,listen:caseText(a),lq,writing,speaking};
+}
+const LF_MOCK_FIELDS='id,student_id,program,level,exam_no,created_at,reading_answers,listening_answers,reading_score,listening_score,writing_score,speaking_score,feedback,reviewed_at,practice_task,practice_due';
+let lfMockDraft=null,lfMockTimer=0,lfMockRecorder=null,lfMockTeacherRows=[],lfMockOpened=null;
+function lfMockClosed(r){return r&&r.reviewed_at&&r.writing_score!=null&&r.speaking_score!=null}
+function lfMockTotal(r){return lfMockClosed(r)?r.reading_score+r.listening_score+r.writing_score+r.speaking_score:null}
+function lfMockBtn(label,onclick,klass='btn-primary'){return '<button type="button" class="'+klass+'" onclick="'+onclick+'">'+esc(label)+'</button>'}
+function lfMockStatus(t){let e=el('lfMockStatus');if(e)e.textContent=t}
+function lfMockError(e){console.error('Mock operation failed',e?.code||e?.name);lfMockStatus(lfMX('Amal bajarilmadi. Internet, ruxsat yoki imtihon holatini tekshiring.|Unable to complete. Check connection, access or exam status.|Не удалось выполнить. Проверьте соединение, доступ или статус экзамена.|操作失败，请检查网络、权限或考试状态。'))}
+function lfMockBreakdown(r){return 'Reading '+r.reading_score+'/25 · Listening '+r.listening_score+'/25 · Writing '+(r.writing_score??'—')+'/25 · Speaking '+(r.speaking_score??'—')+'/25'+(lfMockClosed(r)?' · '+lfMockTotal(r)+'/100':'')}
+function lfMockErrors(r){
+ const c=lfMockContent(r.exam_no,r.program);
+ return [['Reading',c.rq,r.reading_answers],['Listening',c.lq,r.listening_answers]].map(([name,qs,answers])=>'<h4>'+name+'</h4>'+qs.map((q,j)=>'<div class="card-elev" style="margin:5px 0"><strong>'+ (answers[j]===q.key?'✓':'✕')+' '+esc(q.q)+'</strong><div>'+esc(q.opts[answers[j]]||'—')+' → '+esc(q.opts[q.key])+'</div></div>').join('')).join('');
+}
+async function lfMockRender(root){
+ if(lfMockDraft&&lfMockDraft.uid!==state.session.uid){lfMockStop();lfMockDraft=null;}
+ if(lfMockDraft&&lfMockDraft.uid===state.session.uid&&lfMockDraft.program===state.program){lfMockExam(root);return}
+ const uid=state.session.uid,program=state.program;
+ root.innerHTML='<div class="card"><h2>'+esc(lfMockName())+'</h2><p>'+esc(lfMX('12 bosqich · A1–C1 · Bepul · 4 ko‘nikma|12 stages · A1–C1 · Free · 4 skills|12 этапов · A1–C1 · Бесплатно · 4 навыка|12 阶段 · A1–C1 · 免费 · 四项技能'))+'</p><p>'+esc(lfMX('Original kasbiy mashq imtihonlari. Rasmiy CEFR yoki IELTS sertifikati emas. Keyingi bosqich ustoz avvalgisini to‘liq tekshirgach ochiladi.|Original professional practice exams, not official CEFR or IELTS certification. The next stage unlocks after teacher review.|Авторские профессиональные тренировочные экзамены, не официальная сертификация CEFR или IELTS. Следующий этап открывается после проверки преподавателем.|原创职业练习考试，不是官方CEFR或IELTS认证。教师完成评阅后解锁下一阶段。'))+'</p><div id="lfMockStatus" role="status"></div><div id="lfMockList"></div></div>';
+ try{
+ const rows=unwrap(await db.from('lf_mock_attempts').select(LF_MOCK_FIELDS).eq('student_id',uid).eq('program',program).order('exam_no'));
+ if(state.page!=='mock'||state.session?.uid!==uid||state.program!==program||!el('lfMockList'))return;
+ const list=el('lfMockList');
+ list.innerHTML=LF_MOCK_LEVELS.map((level,i)=>{const n=i+1,r=rows.find(x=>x.exam_no===n),prev=rows.find(x=>x.exam_no===n-1),ok=n===1||lfMockClosed(prev),c=lfMockContent(n,program);return '<div class="card-elev" style="margin:10px 0;padding:15px"><h3>'+String(n).padStart(2,'0')+' · '+level+' · '+esc(c.title)+'</h3>'+(r?'<p>'+esc(lfMockBreakdown(r))+'</p><p>'+esc(lfMockClosed(r)?lfMX('Tekshirilgan|Reviewed|Проверено|已评阅'):lfMX('Ustoz tekshirishi kutilmoqda|Awaiting teacher review|Ожидает проверки|等待教师评阅'))+'</p><details><summary>'+esc(lfMX('Xatolar va vazifa|Errors & assignment|Ошибки и задание|错误和任务'))+'</summary>'+lfMockErrors(r)+'<p style="white-space:pre-wrap">'+esc(r.feedback||'—')+'</p>'+(r.practice_task?'<h4>'+esc(lfMX('Individual vazifa|Individual assignment|Индивидуальное задание|个人任务'))+'</h4><p style="white-space:pre-wrap">'+esc(r.practice_task)+'</p><p>'+esc(r.practice_due||'')+'</p>'+lfMockBtn(lfMX('Vazifani bajarish|Complete assignment|Выполнить задание|完成任务'),"navigateTo('assignments')"):'')+'</details>':ok?lfMockBtn(lfMX('Boshlash|Start|Начать|开始'),'lfMockStart('+n+')'):'🔒 '+esc(lfMX('Oldingi mockni yakunlang|Complete the previous mock|Завершите предыдущий экзамен|完成上一阶段')) )+'</div>'}).join('');
+ }catch(e){lfMockError(e)}
+}
+function lfMockStart(n){
+ if(lfMockDraft&&lfMockDraft.uid===state.session.uid){if(lfMockDraft.program!==state.program){lfMockStatus(lfMX('Avval boshqa tildagi faol mockni yakunlang.|Finish your active mock in the other language first.|Сначала завершите активный экзамен на другом языке.|请先完成其他语言的进行中考试。'));return}lfMockExam(el('wsSectionBody'));return}
+ lfMockDraft={uid:state.session.uid,program:state.program,no:n,deadline:Date.now()+40*60000,r:Array(5).fill(-1),l:Array(5).fill(-1),writing:'',audio:null,mime:null,consent:false,plays:0,id:crypto.randomUUID(),orders:Array.from({length:10},()=>[0,1,2].sort(()=>Math.random()-.5))};lfMockExam(el('wsSectionBody'));
+}
+function lfMockExam(root){
+ const d=lfMockDraft,c=lfMockContent(d.no,d.program);
+ const t=(s)=>lfMX(s,{uz:0,en:1,ru:2,zh:3}[d.program]);
+ const q=(qs,k)=>qs.map((v,j)=>'<fieldset class="card-elev" style="margin:8px 0;border:1px solid rgba(128,128,128,.25);padding:12px"><legend>'+ (j+1)+'. '+esc(v.q)+'</legend>'+d.orders[j+(k==='l'?5:0)].map(a=>'<label style="display:block;padding:5px"><input type="radio" name="lfmock'+k+j+'" '+(d[k][j]===a?'checked':'')+' onchange="lfMockDraft.'+k+'['+j+']='+a+'"> '+esc(v.opts[a])+'</label>').join('')+'</fieldset>').join('');
+ root.innerHTML='<div class="card form-stack"><h2>Mock '+d.no+' · '+LF_MOCK_LEVELS[d.no-1]+' · '+esc(c.title)+'</h2><div id="lfMockClock" aria-live="off" style="font-size:22px;font-weight:900;color:var(--accent-primary)"></div><p>'+esc(t('40 daqiqa. 4 bo‘limni tugating. Matn va audio faqat vakolatli ustozlar uchun yuboriladi. Haqiqiy shaxsiy yoki maxfiy ma’lumot ishlatmang.|40 minutes. Complete all four sections. Text and audio are sent to authorised teachers only. Do not use real personal or confidential information.|40 минут. Завершите четыре раздела. Текст и аудио доступны уполномоченным преподавателям. Не используйте реальные личные или секретные данные.|40分钟。完成四项测试。文本和音频仅发送给授权教师。勿使用真实个人或保密信息。'))+'</p><h3>1 · Reading — 25</h3><p style="line-height:1.65">'+esc(c.read)+'</p>'+q(c.rq,'r')+'<h3>2 · Listening — 25</h3>'+lfMockBtn(t('Audio tinglash|Play audio|Прослушать|播放音频'),'lfMockPlay()')+'<span id="lfMockPlays">'+d.plays+'/2</span><p id="lfMockAudioStatus"></p>'+q(c.lq,'l')+'<h3>3 · Writing — 25</h3><p>'+esc(c.writing)+'</p><textarea id="lfMockWriting" rows="8" maxlength="12000" class="input-control" oninput="lfMockDraft.writing=this.value">'+esc(d.writing)+'</textarea><h3>4 · Speaking — 25</h3><p>'+esc(c.speaking)+'</p><div style="display:flex;gap:8px;flex-wrap:wrap">'+lfMockBtn(t('Mikrofon|Record|Запись|录音'),'lfMockRecord()')+lfMockBtn(t('To‘xtatish|Stop|Стоп|停止'),'lfMockStop()','btn-secondary')+'</div><label>'+esc(t('Yoki audio fayl (1.4 MB gacha)|Or upload audio (up to 1.4 MB)|Или аудиофайл (до 1,4 МБ)|或上传音频（最多1.4MB）'))+'<input type="file" accept="audio/webm,audio/ogg,audio/mp4,audio/wav,audio/mpeg" onchange="lfMockFile(this.files[0])" class="input-control"></label><div id="lfMockPreview"></div><label><input type="checkbox" '+(d.consent?'checked':'')+' onchange="lfMockDraft.consent=this.checked"> '+esc(t('Javoblarim va audioyozuvimni tekshirish uchun ustozga yuborishga roziman.|I consent to sending my answers and audio to the teacher for assessment.|Согласен отправить ответы и аудио преподавателю для проверки.|我同意将答案和录音发送给教师评估。'))+'</label><button type="button" id="lfMockSend" class="btn-primary" onclick="lfMockSubmit()">'+esc(t('Yakunlash va ustozga yuborish|Finish & send to teacher|Завершить и отправить преподавателю|完成并提交教师'))+'</button><div id="lfMockStatus" role="status"></div>'+lfMockBtn(t('Qaytadan boshlash|Restart|Начать заново|重新开始'),'lfMockRestart()','btn-secondary')+'</div>';
+ lfMockPreview();clearInterval(lfMockTimer);const tick=()=>{let e=el('lfMockClock');if(!e||state.page!=='mock'||state.session?.uid!==d.uid){clearInterval(lfMockTimer);lfMockStop();return}let sec=Math.max(0,Math.ceil((d.deadline-Date.now())/1000));e.textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');if(!sec){clearInterval(lfMockTimer);d.expired=true;lfMockStop();root.querySelectorAll("input,textarea").forEach(x=>{if(x.type!=="checkbox")x.disabled=true});lfMockStatus(t('Vaqt tugadi. Javoblaringiz tayyor bo‘lsa yuboring yoki qayta boshlang.|Time is up. Submit completed answers or restart.|Время вышло. Отправьте готовые ответы или начните заново.|时间到。提交已完成的答案或重新开始。'))}};tick();lfMockTimer=setInterval(tick,1000);
+}
+function lfMockRestart(){if(confirm(lfMX('Javoblar o‘chadi. Qayta boshlaysizmi?|Discard current answers and restart?|Удалить ответы и начать заново?|删除当前答案并重新开始？'))){let n=lfMockDraft.no;lfMockStop();lfMockDraft=null;lfMockStart(n)}}
+function lfMockPlay(){let d=lfMockDraft;if(d.expired||d.plays>=2)return;const c=lfMockContent(d.no,d.program),lang={en:'en',ru:'ru',uz:'uz',zh:'zh'}[d.program],syn=window.speechSynthesis;
+ let voice=syn?.getVoices().find(v=>v.lang.toLowerCase().startsWith(lang));if(!voice){el('lfMockAudioStatus').textContent=lfMX('Bu qurilmada tanlangan tilning ovozi mavjud emas. Tizimga til ovozini o‘rnating va qayta urinib ko‘ring.|No matching voice on this device. Install the language voice and retry.|Нет нужного голоса на устройстве. Установите голос и повторите.|设备没有对应语言语音，请安装后重试。');return}
+ const u=new SpeechSynthesisUtterance(c.listen);u.voice=voice;u.lang=voice.lang;u.rate=.85;u.onerror=()=>{d.plays=Math.max(0,d.plays-1);if(el('lfMockPlays'))el('lfMockPlays').textContent=d.plays+'/2';if(el('lfMockAudioStatus'))el('lfMockAudioStatus').textContent='Audio unavailable'};syn.cancel();d.plays++;el('lfMockPlays').textContent=d.plays+'/2';syn.speak(u);
+}
+async function lfMockRecord(){if(lfMockRecorder?.state==='recording')return;let d=lfMockDraft,stream;if(d.expired)return;try{
+ stream=await navigator.mediaDevices.getUserMedia({audio:true});if(d!==lfMockDraft||state.session?.uid!==d.uid||state.page!=='mock'){stream.getTracks().forEach(t=>t.stop());return}const opts=['audio/webm','audio/ogg','audio/mp4'].find(v=>MediaRecorder.isTypeSupported(v));if(!opts)throw Error('Unsupported');const mr=new MediaRecorder(stream,{mimeType:opts,audioBitsPerSecond:64000});lfMockRecorder=mr;const chunks=[];mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};mr.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(lfMockDraft===d)lfMockFile(new Blob(chunks,{type:opts}));};mr.start();lfMockStatus(lfMX('Yozilmoqda (90 soniya)...|Recording (90 seconds)...|Запись (90 секунд)...|录音中（90秒）...'));setTimeout(()=>{if(mr.state==='recording')mr.stop()},90000)
+ }catch(e){stream?.getTracks().forEach(t=>t.stop());lfMockStatus(lfMX('Mikrofon mavjud emas. Audio fayl yuklang.|Microphone unavailable. Upload an audio file.|Микрофон недоступен. Загрузите аудиофайл.|麦克风不可用，请上传音频。'))}}
+function lfMockStop(){if(lfMockRecorder?.state==='recording')lfMockRecorder.stop()}
+function lfMockFile(file){const d=lfMockDraft;if(!d||!file)return;const mime=file.type.split(';')[0];if(!['audio/webm','audio/ogg','audio/mp4','audio/wav','audio/mpeg'].includes(mime)||file.size>1400000||!file.size){lfMockStatus(lfMX('Audio turi yoki hajmi mos emas (1.4 MB).|Unsupported audio or size (1.4 MB).|Неверный тип или размер аудио (1,4 МБ).|音频格式或大小不符合要求（1.4MB）。'));return}let r=new FileReader();r.onload=()=>{if(d!==lfMockDraft)return;d.audio=String(r.result).split(',')[1];d.mime=mime;lfMockPreview();lfMockStatus('✓ Audio')};r.readAsDataURL(file)}
+function lfMockPreview(){let e=el('lfMockPreview'),d=lfMockDraft;if(e&&d?.audio){e.textContent='';let a=document.createElement('audio');a.controls=true;a.src='data:'+d.mime+';base64,'+d.audio;e.appendChild(a)}}
+async function lfMockSubmit(){const d=lfMockDraft;if(!d||d.uid!==state.session?.uid||d.sending)return;if(d.r.includes(-1)||d.l.includes(-1)||!d.writing.trim()||!d.audio||!d.consent||lfMockRecorder?.state==='recording'){lfMockStatus(lfMX('10 savol, yozuv, audio va rozilikni to‘ldiring.|Complete 10 questions, writing, audio and consent.|Заполните 10 ответов, текст, аудио и согласие.|完成10题、写作、录音和同意。'));return}d.sending=true;if(el('lfMockSend'))el('lfMockSend').disabled=true;try{unwrap(await db.from('lf_mock_attempts').insert({id:d.id,program:d.program,level:LF_MOCK_LEVELS[d.no-1],exam_no:d.no,reading_answers:d.r,listening_answers:d.l,writing:d.writing.trim(),audio_data:d.audio,audio_mime:d.mime,consent:true}));lfMockDraft=null;clearInterval(lfMockTimer);if(state.session?.uid===d.uid&&state.page==='mock')lfMockRender(el('wsSectionBody'))}catch(e){d.sending=false;if(el('lfMockSend'))el('lfMockSend').disabled=false;lfMockError(e)}}
+async function lfMockTeacher(root){
+ const uid=state.session.uid;
+ root.innerHTML='<div class="card"><h2>Mock tekshiruvi</h2><p>Yakunlangan urinishlar, xatolar, Writing va Speaking bahosi, individual uy vazifasi.</p><div style="display:flex;gap:10px"><button type="button" class="btn-secondary" onclick="lfMockTeacher(el(\'wsSectionBody\'))">Yangilash</button><select id="lfMockFilter" class="input-control" onchange="lfMockTeacherList()"><option value="pending">Tekshirilmagan</option><option value="all">Barchasi</option><option value="done">Tekshirilgan</option></select></div><div id="lfMockStatus" role="status"></div><div id="lfMockTeacherList"></div><div id="lfMockTeacherDetail"></div></div>';
+ try{lfMockTeacherRows=unwrap(await db.from('lf_mock_attempts').select(LF_MOCK_FIELDS).order('created_at',{ascending:false}).limit(500));if(state.session?.uid===uid&&state.page==='tea_mock')lfMockTeacherList()}catch(e){lfMockError(e)}
+}
+function lfMockTeacherList(){const e=el('lfMockTeacherList');if(!e)return;let filter=el('lfMockFilter').value,rows=lfMockTeacherRows.filter(r=>filter==='all'||(filter==='done'?lfMockClosed(r):!lfMockClosed(r)));e.innerHTML='<p>'+rows.length+' ta mock</p>'+rows.map((r,i)=>{const name=state.students.find(s=>s.id===r.student_id)?.name||r.student_id.slice(0,8);return '<div class="card-elev" style="margin:8px 0;padding:14px"><strong>'+esc(name)+'</strong> · '+esc(r.program.toUpperCase())+' · Mock '+r.exam_no+' · '+esc(r.level)+'<p>'+esc(lfMockBreakdown(r))+'</p>'+lfMockBtn(lfMockClosed(r)?'Ko‘rish / qayta tekshirish':'Tekshirish',"lfMockReview('"+r.id+"')")+'</div>'}).join('')}
+async function lfMockReview(id){
+ const uid=state.session.uid,detail=el('lfMockTeacherDetail');if(!detail)return;detail.textContent='Yuklanmoqda…';lfMockOpened=id;
+ try{let r=unwrap(await db.from('lf_mock_attempts').select(LF_MOCK_FIELDS+',writing,audio_data,audio_mime').eq('id',id).single());let reply=unwrap(await db.from('lf_mock_practice_replies').select('response,submitted_at').eq('attempt_id',id).maybeSingle());if(state.session?.uid!==uid||state.page!=='tea_mock'||lfMockOpened!==id)return;
+ const c=lfMockContent(r.exam_no,r.program),name=state.students.find(s=>s.id===r.student_id)?.name||r.student_id.slice(0,8);
+ let rec=[];if(r.reading_score<25)rec.push('Reading: noto‘g‘ri savollardagi termin va matndagi dalillarni qayta o‘rganish.');if(r.listening_score<25)rec.push('Listening: audio mazmunidagi shaxs, joy, holat, amal va natijani qayd etish.');
+ detail.innerHTML='<hr><h2>'+esc(name)+' · Mock '+r.exam_no+'</h2><p>'+esc(lfMockBreakdown(r))+'</p><details open><summary>Reading / Listening — avtomatik xatolar</summary>'+lfMockErrors(r)+'</details><details><summary>Audio transkripti (ustoz uchun)</summary><p>'+esc(c.listen)+'</p></details><h3>Writing javobi</h3><p>'+esc(c.writing)+'</p><div class="card-elev" style="white-space:pre-wrap;overflow-wrap:anywhere;padding:12px">'+esc(r.writing)+'</div><h3>Speaking yozuvi</h3><p>'+esc(c.speaking)+'</p><div id="lfMockTeacherAudio"></div><form class="form-stack" onsubmit="lfMockSaveReview(event,\''+r.id+'\')"><p><strong>Baholash mezoni: 5 ta mezon × 5 ball</strong></p><p>Writing: topshiriqni bajarish, mantiqiy tuzilish, leksika, grammatika, imlo. Speaking: topshiriqni bajarish, ravonlik, talaffuz, leksika, grammatika.</p><div class="grid-2"><label>Writing (0–25)<input id="lfMockWScore" type="number" min="0" max="25" step="1" required class="input-control" value="'+(r.writing_score??'')+'"></label><label>Speaking (0–25)<input id="lfMockSScore" type="number" min="0" max="25" step="1" required class="input-control" value="'+(r.speaking_score??'')+'"></label></div><label>Izoh va xatolar (kursantga ko‘rinadi)<textarea id="lfMockFeedback" maxlength="6000" rows="8" required class="input-control">'+esc(r.feedback||rec.join('\n')+'\nWriting xatolari: \nSpeaking xatolari: ')+'</textarea></label><label>Individual vazifa (faqat shu kursantga)<textarea id="lfMockTask" class="input-control" maxlength="3000" rows="4" required>'+esc(r.practice_task||rec.join('\n'))+'</textarea></label><label>Vazifa muddati<input id="lfMockDue" class="input-control" type="date" required value="'+esc(r.practice_due||today())+'"></label><button type="submit" class="btn-primary">Baholashni yakunlash va individual vazifani yuborish</button></form><p>Baholash saqlangach kursant natijalarini va vazifasini Mock bo‘limida ko‘radi, navbatdagi bosqich ochiladi.</p>'+(reply?'<h3>Individual vazifaga javob</h3><div style="white-space:pre-wrap">'+esc(reply.response)+'</div><p>'+esc(reply.submitted_at.slice(0,10))+'</p>':'');
+ const holder=el('lfMockTeacherAudio');if(r.audio_data&&['audio/webm','audio/ogg','audio/mp4','audio/wav','audio/mpeg'].includes(r.audio_mime)){let a=document.createElement('audio');a.controls=true;a.src='data:'+r.audio_mime+';base64,'+r.audio_data;holder.appendChild(a)}else holder.textContent='Audio mavjud emas';detail.scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(e){lfMockError(e)}
+}
+async function lfMockSaveReview(e,id){e.preventDefault();const uid=state.session.uid,w=el('lfMockWScore').value,s=el('lfMockSScore').value,f=el('lfMockFeedback').value.trim();if(w===''||s===''||!f)return;const b=e.target.querySelector('button[type=submit]');b.disabled=true;try{const result=unwrap(await db.from('lf_mock_attempts').update({writing_score:Number(w),speaking_score:Number(s),feedback:f,practice_task:el('lfMockTask').value.trim(),practice_due:el('lfMockDue').value,teacher_id:uid,reviewed_at:new Date().toISOString()}).eq('id',id).select('id').single());if(state.session?.uid===uid&&state.page==='tea_mock'){await lfMockTeacher(el('wsSectionBody'));lfMockStatus('✓ Baholash va individual vazifa yuborildi.')}}catch(e){b.disabled=false;lfMockError(e)}}
+async function lfMockTasks(root){
+ const uid=state.session.uid,box=document.createElement('div');box.className='card';box.style.marginTop='16px';box.innerHTML='<h3>'+esc(lfMX('Mock — individual vazifalar|Mock — individual assignments|Mock — индивидуальные задания|模拟考试个人任务'))+'</h3><div id="lfMockTaskStatus" role="status"></div><div id="lfMockTaskList"></div>';root.appendChild(box);
+ try{const rows=unwrap(await db.from('lf_mock_attempts').select('id,exam_no,program,practice_task,practice_due').eq('student_id',uid).not('practice_task','is',null).not('reviewed_at','is',null).order('practice_due'));const replies=unwrap(await db.from('lf_mock_practice_replies').select('attempt_id,response').eq('student_id',uid));if(state.page!=='assignments'||state.session?.uid!==uid||!box.isConnected)return;el('lfMockTaskList').innerHTML=rows.map(r=>{let reply=replies.find(x=>x.attempt_id===r.id);return '<div class="card-elev" style="margin:10px 0;padding:12px"><strong>'+esc(r.program.toUpperCase())+' · Mock '+r.exam_no+'</strong><p style="white-space:pre-wrap">'+esc(r.practice_task)+'</p><p>'+esc(r.practice_due||'')+'</p>'+(reply?'<p>✓ '+esc(lfMX('Javob yuborilgan|Answer submitted|Ответ отправлен|答案已提交'))+'</p><p style="white-space:pre-wrap">'+esc(reply.response)+'</p>':'<form class="form-stack" onsubmit="lfMockTaskReply(event,\''+r.id+'\')"><textarea name="answer" required maxlength="12000" class="input-control" rows="4"></textarea><button class="btn-primary" type="submit">'+esc(lfMX('Javob yuborish|Submit answer|Отправить ответ|提交答案'))+'</button></form>')+'</div>'}).join('')||'<p>—</p>'; }catch(e){if(box.isConnected)el('lfMockTaskStatus').textContent=lfMX('Vazifalar yuklanmadi.|Assignments could not load.|Не удалось загрузить задания.|任务加载失败。')}
+}
+async function lfMockTaskReply(e,id){e.preventDefault();const uid=state.session.uid,form=e.target,b=form.querySelector('button'),text=form.elements.answer.value.trim();if(!text)return;b.disabled=true;try{unwrap(await db.from('lf_mock_practice_replies').insert({attempt_id:id,response:text}));if(state.session?.uid===uid&&state.page==='assignments')renderSection()}catch(x){b.disabled=false;if(el('lfMockTaskStatus'))el('lfMockTaskStatus').textContent=lfMX('Yuborilmadi. Qayta urinib ko‘ring.|Not sent. Try again.|Не отправлено. Повторите.|发送失败，请重试。')}}
+
 restore();
 </script>
 </body>
