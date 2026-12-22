@@ -2657,8 +2657,10 @@ async function restore(){
       if(canTranslate)$("lfTranslatePage").onclick=()=>lfTranslateInto(lang,pages[page-1],$("lfTranslatePage"),$("lfTranslatedPage"));
     }
 
+    function lfAssignmentLabel(){return ({uz:"Ustoz topshiriqlari",ru:"Задания преподавателя",en:"Teacher assignments",zh:"教师任务"})[state.lang]||"Ustoz topshiriqlari"}
+    function lfAssignmentEmpty(){return ({uz:"Hozircha topshiriq berilmagan.",ru:"Пока нет заданий.",en:"No assignments yet.",zh:"暂无任务。"})[state.lang]||"Hozircha topshiriq berilmagan."}
     const PAGE_GROUP_MAP = {
-      home: "workspace", plans: "workspace", roadmap: "workspace", courses: "workspace", intellect: "workspace",
+      home: "workspace", assignments: "workspace", plans: "workspace", roadmap: "workspace", courses: "workspace", intellect: "workspace",
       innovative: "labs", chinese: "labs", speaking: "labs", listening: "labs", reading: "labs", writing: "labs",
       grammar: "labs", vocab: "labs", chat: "labs", simulator: "labs",
       placement: "perf", progress: "perf", achievements: "perf", versions: "perf",
@@ -2734,6 +2736,7 @@ if(state.session?.role==='student'){
           </button>
           <nav class="nav-list ${wsOpen ? "" : "is-collapsed"}">
             <button type="button" class="nav-item ${state.page === "home" ? "active" : ""}" data-page="home" onclick="navigateTo('home')"><span>⊞</span><span data-nav="home">${esc(tr("nav_home"))}</span></button>
+            <button type="button" class="nav-item ${state.page === "assignments" ? "active" : ""}" data-page="assignments" onclick="navigateTo('assignments')"><span>📝</span><span>${esc(lfAssignmentLabel())}</span></button>
             <button type="button" class="nav-item ${state.page === "roadmap" ? "active" : ""}" data-page="roadmap" onclick="navigateTo('roadmap')"><span>⇄</span><span data-nav="roadmap">${esc(tr("nav_roadmap"))}</span></button>
             <button type="button" class="nav-item ${state.page === "courses" ? "active" : ""}" data-page="courses" onclick="navigateTo('courses')"><span>📚</span><span data-nav="courses">${esc(tr("nav_courses"))}</span></button>
             <button type="button" class="nav-item ${state.page === "intellect" ? "active" : ""}" data-page="intellect" onclick="navigateTo('intellect')"><span>🎬</span><span data-nav="intellect">${esc(tr("nav_intellect"))}</span></button>
@@ -3032,66 +3035,33 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
       }
       // Student bo'limlari
       if (pg === "home") {
-        const word = state.dailyWords[state.wordIdx % state.dailyWords.length];
-        const legalLangIndex = {uz:0,en:1,ru:2,zh:3}[state.program] ?? 0;
         container.innerHTML = `
           <div class="ws-hero">
             <div>
               <div style="font-size:11px;font-weight:800;opacity:0.9;margin-bottom:4px">LingoFaro.AI • ${esc(pInfo.code)}</div>
               <h3 style="margin:0 0 6px;font-size:22px;font-weight:900">${esc(tr("nav_home"))} — ${esc(state.session.name)}</h3>
               <p style="margin:0 0 14px;font-size:13px;opacity:0.95">${esc(pInfo.name)} • ${esc(curPlan.name)} (${esc(curPlan.price)})</p>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button type="button" class="btn-ghost" onclick="navigateTo('courses')">📚 ${esc(tr("nav_courses"))}</button>
-                <button type="button" class="btn-ghost" onclick="navigateTo('writing')">✍ ${esc(tr("nav_writing"))}</button>
-                <button type="button" class="btn-ghost" onclick="navigateTo('chinese')">🀄 ${esc(tr("nav_chinese"))}</button>
-              </div>
             </div>
-            <div style="font-size:48px">⚡</div>
           </div>
           <div class="card" style="margin-bottom:14px;padding:15px">
             <div style="font-size:13px;font-weight:800">O‘qituvchi bahosi</div>
             <strong style="font-size:24px;color:var(--accent-primary)">${esc(formatGrade(state.students.find(s=>s.id===state.session.studentId)?.grade))}</strong>
             <div style="font-size:12px;color:var(--text-muted)">10 ballik tizim · 1 ball = 10%</div>
           </div>
-          <div class="stats-grid">
+          <div class="grid-3">
             <div class="card-elev"><strong>${state.streak}</strong><div style="font-size:11px;color:var(--text-muted)">Streak</div></div>
-            <div class="card-elev"><strong>${state.wordsToday}/10</strong><div style="font-size:11px;color:var(--text-muted)">${esc(tr("nav_vocab"))}</div></div>
             <div class="card-elev"><strong>${state.xp} XP</strong><div style="font-size:11px;color:var(--text-muted)">XP</div></div>
             <div class="card-elev"><strong>${esc(curPlan.name)}</strong><div style="font-size:11px;color:var(--text-muted)">${esc(curPlan.price)}</div></div>
           </div>
-          <div class="overview-split">
-            <div style="display:flex;flex-direction:column;gap:16px">
+        `;
+        return;
+      }
+      if (pg === "assignments") {
+        container.innerHTML = `
               <div class="card">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-                  <h3 style="margin:0;font-size:16px;font-weight:800">${esc(tr("nav_courses"))}</h3>
-                  <button type="button" class="btn-secondary" onclick="navigateTo('courses')">${esc(lfReaderLabels(state.program).read)}</button>
-                </div>
-                ${LF_LEGAL_DOCS.map((r) => `
-                  <div style="padding:10px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;font-weight:700">📖 ${esc(r[0][legalLangIndex])}</div>
-                `).join("")}
-              </div>
-              <div class="card">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                  <h3 style="margin:0;font-size:16px;font-weight:800">${esc(tr("nav_vocab"))}</h3>
-                  <button type="button" class="btn-ghost" onclick="state.wordIdx=(state.wordIdx+1)%state.dailyWords.length;persistState();renderSection()">→</button>
-                </div>
-                <div class="card-elev">
-                  <div style="font-size:11px;font-weight:800;color:var(--accent-secondary)">${esc(word.tag)}</div>
-                  <div style="font-size:20px;font-weight:900;margin:4px 0">${esc(word.word)}</div>
-                  <div style="font-size:13px;font-weight:700;color:var(--accent-primary)">${esc(word.tr)}</div>
-                  <div style="font-size:12px;color:var(--text-secondary);margin-top:6px">${esc(word.ex)}</div>
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-                    <button type="button" class="btn-primary" style="padding:7px 12px;font-size:12px" onclick="addVocab('${esc(word.word.replace(/'/g, "\\'"))}','${esc(word.tr.replace(/'/g, "\\'"))}')">+ ${esc(tr("nav_vocab"))}</button>
-                    <button type="button" class="btn-ghost" onclick="speakText('${esc(word.word.replace(/'/g, "\\'"))}')">🔊</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:16px">
-              <div class="card">
-                <h3 style="margin:0 0 10px;font-size:16px;font-weight:800">Ustoz topshiriqlari</h3>
+                <h3 style="margin:0 0 10px;font-size:16px;font-weight:800">${esc(lfAssignmentLabel())}</h3>
                 <div class="form-stack">
-                  ${state.assignments.map((a) => {
+                  ${state.assignments.length ? state.assignments.map((a) => {
                     const stuId = state.session.studentId || "s1";
                     const done = Array.isArray(a.doneBy) && a.doneBy.includes(stuId);
                     return `
@@ -3103,20 +3073,9 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
                         <button type="button" class="${done ? "btn-primary" : "btn-ghost"}" style="padding:6px 10px;font-size:11px" onclick="toggleAssignment('${esc(a.id)}')">${done ? "✓ Javobim" : "Javob yozish"}</button>
                       </div>
                     `;
-                  }).join("")}
+                  }).join("") : `<p style="color:var(--text-muted)">${esc(lfAssignmentEmpty())}</p>`}
                 </div>
               </div>
-              <div class="card">
-                <h3 style="margin:0 0 10px;font-size:16px;font-weight:800">${esc(tr("nav_progress"))}</h3>
-                ${state.activities.slice(0, 5).map((act) => `
-                  <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-subtle)">
-                    <span>${act.icon}</span>
-                    <div style="font-size:12px"><strong>${esc(act.text)}</strong> <span style="color:var(--text-muted)">• ${esc(act.time)}</span></div>
-                  </div>
-                `).join("")}
-              </div>
-            </div>
-          </div>
         `;
         return;
       }
@@ -3239,6 +3198,31 @@ ID: ${esc(s.login)} • ${esc(s.program.toUpperCase())}
       if(pg==='vocab')body=d.words.map((w,i)=>`<div class="card-elev"><strong>${esc(w[0])}</strong> ${esc(w[1])} ${btn('🔊',`labWord(${i},false)`)} ${btn('Saqlash',`labWord(${i},true)`)}</div>`).join('')+`<h3>Saqlangan so‘zlar</h3>`+state.savedWords.map(w=>`<details><summary>${esc(w.word)}</summary>${esc(w.tr)}</details>`).join('');
       if(['writing','chat','speaking','simulator'].includes(pg))body=`<p>${esc(pg==='simulator'?d.scenario:pg==='writing'?'Mavzu: Jamoat xavfsizligi haqida 5 ta gap yozing.':d.prompt)}</p><p style="font-size:12px;color:var(--accent-primary);font-weight:700">✨ AI yordamchi faol — javobingiz darhol tahlil qilinadi.</p>`+input+btn('Tekshirish',`labText('${pg}')`)+(pg==='speaking'?btn('🎙 Mikrofon','labMic()')+btn('🔊 Namuna','labSpeak()'):'');
       if(pg==='progress'||pg==='achievements'){const r=state.labResults?.[state.session.studentId||'demo']||{};body=Object.entries(r).map(([k,v])=>`<div class="card-elev">${esc(k)} — ${v.score}% • ${v.attempts} urinish</div>`).join('')||'<p>Hali mashq bajarilmagan.</p>';if(pg==='achievements')body+=`<p>🏆 Mukammal bajarilgan mashqlar: ${Object.values(r).filter(v=>v.score===100).length}</p>`;}
+      if(pg==='vocab'){const word=state.dailyWords[state.wordIdx % state.dailyWords.length];body=`<div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                  <h3 style="margin:0;font-size:16px;font-weight:800">${esc(tr("nav_vocab"))}</h3>
+                  <button type="button" class="btn-ghost" onclick="state.wordIdx=(state.wordIdx+1)%state.dailyWords.length;persistState();renderSection()">→</button>
+                </div>
+                <div class="card-elev">
+                  <div style="font-size:11px;font-weight:800;color:var(--accent-secondary)">${esc(word.tag)}</div>
+                  <div style="font-size:20px;font-weight:900;margin:4px 0">${esc(word.word)}</div>
+                  <div style="font-size:13px;font-weight:700;color:var(--accent-primary)">${esc(word.tr)}</div>
+                  <div style="font-size:12px;color:var(--text-secondary);margin-top:6px">${esc(word.ex)}</div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+                    <button type="button" class="btn-primary" style="padding:7px 12px;font-size:12px" onclick="addVocab('${esc(word.word.replace(/'/g, "\\'"))}','${esc(word.tr.replace(/'/g, "\\'"))}')">+ ${esc(tr("nav_vocab"))}</button>
+                    <button type="button" class="btn-ghost" onclick="speakText('${esc(word.word.replace(/'/g, "\\'"))}')">🔊</button>
+                  </div>
+                </div>
+              </div>`+body;}
+      if(pg==='progress')body+=`<div class="card">
+                <h3 style="margin:0 0 10px;font-size:16px;font-weight:800">${esc(tr("nav_progress"))}</h3>
+                ${state.activities.slice(0, 5).map((act) => `
+                  <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-subtle)">
+                    <span>${act.icon}</span>
+                    <div style="font-size:12px"><strong>${esc(act.text)}</strong> <span style="color:var(--text-muted)">• ${esc(act.time)}</span></div>
+                  </div>
+                `).join("")}
+              </div>`;
       c.innerHTML=`<div class="card form-stack"><h3>${esc(tr('nav_'+pg))}</h3>${body}<div id="labFeedback" role="status" style="white-space:pre-wrap"></div></div>`;return true;
     }
     function labSpeak(){const d=LAB_DATA[state.program]||LAB_DATA.en;speakText(state.page==='speaking'?d.prompt:d.passage,d.locale);}
